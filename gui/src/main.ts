@@ -1,6 +1,7 @@
 import * as backend from "./backend";
 import { jobSize, parseHpgl, type Segment } from "./core/hpgl";
-import { parseProfile, ROTATIONS, type MachineProfile } from "./core/profile";
+import { TURNS, type Turn } from "./core/material";
+import { parseProfile, type MachineProfile } from "./core/profile";
 import { buildOptions, PLOT_EXIT, type JobSettings, type SizeSetting } from "./core/settings";
 import { findUnsupported, hasPhysicalSize } from "./core/svg";
 import { initInfoBubbles } from "./info";
@@ -51,9 +52,11 @@ function readSize(): SizeSetting {
   }
 }
 
+const readTurn = (): Turn => TURNS.find((turn) => String(turn) === choice("rotation")) ?? 0;
+
 function readSettings(): JobSettings {
   return {
-    rotation: ROTATIONS.find((r) => String(r) === choice("rotation")) ?? profile.defaultRotate,
+    turn: readTurn(),
     mirror: field("mirror").checked,
     size: readSize(),
     simplifyMm: field("simplify").valueAsNumber,
@@ -77,8 +80,13 @@ function setSendable(hpgl: string | null): void {
   jobChanged();
 }
 
-/** Mirrors the roll width to its slider, which fills up to the thumb. */
-function syncSlider(): void {
+/** Mirrors the roll width to its presets and its slider, which fills up to the thumb. */
+function syncMaterial(): void {
+  const preset = element<HTMLSelectElement>("material-preset");
+  const width = String(field("material").valueAsNumber);
+  const isPreset = [...preset.options].some((option) => option.value === width);
+  preset.value = isPreset ? width : "";
+
   const slider = element<HTMLInputElement>("material-slider");
   slider.value = String(usableWidth());
   const min = Number(slider.min);
@@ -96,7 +104,7 @@ function initRotationDial(): void {
 }
 
 function syncFields(): void {
-  syncSlider();
+  syncMaterial();
   const size = choice("size");
   field("width").disabled = size !== "fit-width";
   field("dpi").disabled = size !== "source-dpi";
@@ -276,13 +284,17 @@ async function start(): Promise<void> {
   profile = parseProfile(setup.profile);
   jobPath = setup.jobPath;
   element<HTMLElement>("machine").textContent = `Cutting width ${profile.cuttingWidthMm} mm`;
-  form.querySelector<HTMLInputElement>(
-    `[name="rotation"][value="${profile.defaultRotate}"]`,
-  )!.checked = true;
   field("material").value = String(profile.cuttingWidthMm);
   field("material").max = String(profile.cuttingWidthMm);
   const slider = element<HTMLInputElement>("material-slider");
   slider.max = String(profile.cuttingWidthMm);
+  element<HTMLOptionElement>("full-width").value = String(profile.cuttingWidthMm);
+  const preset = element<HTMLSelectElement>("material-preset");
+  preset.addEventListener("input", () => {
+    if (preset.value) field("material").value = preset.value;
+    // "Custom width" has no value of its own, it leads to the number field.
+    else field("material").select();
+  });
   slider.addEventListener("input", () => (field("material").value = slider.value));
   initRotationDial();
   syncFields();

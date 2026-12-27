@@ -12,3 +12,16 @@ export function toMaterial(point: Point, unitsPerMm: number): Point {
   // Subtracting from 0 instead of negating avoids -0.
   return { x: 0 - point.y / unitsPerMm, y: 0 - point.x / unitsPerMm };
 }
+
+export const TURNS = [0, 90, 180, 270] as const;
+/** Clockwise, as the operator sees it. 0 is upright, like in the design tool. */
+export type Turn = (typeof TURNS)[number];
+
+/** What `./plot -r` calls upright on the material. */
+const UPRIGHT = 270;
+
+/** Translates a turn into the value for `./plot -r`, which counts in machine axes. */
+export function plotRotation(turn: Turn, mirror: boolean): number {
+  // Mirroring happens after the rotation and reverses its direction.
+  return (UPRIGHT + (mirror ? turn : -turn) + 360) % 360;
+}

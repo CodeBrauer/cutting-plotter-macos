@@ -5,13 +5,9 @@ export interface MachineProfile {
   cupsQueue: string;
   unitsPerMm: number;
   cuttingWidthMm: number;
-  defaultRotate: Rotation;
   usbVendorId: number;
   usbProductId: number;
 }
-
-export const ROTATIONS = [0, 90, 180, 270] as const;
-export type Rotation = (typeof ROTATIONS)[number];
 
 const ASSIGNMENT = /^([A-Z_]+)=(?:"([^"]*)"|(\S*))/gm;
 
@@ -34,18 +30,12 @@ export function parseProfile(text: string): MachineProfile {
     return value;
   };
 
-  const defaultRotate = ROTATIONS.find((r) => String(r) === read("DEFAULT_ROTATE"));
-  if (defaultRotate === undefined) {
-    throw new Error(`Machine profile has an invalid DEFAULT_ROTATE: ${read("DEFAULT_ROTATE")}`);
-  }
-
   const unitsPerMm = readPositive("UNITS_PER_MM");
   return {
     deviceName: read("DEVICE_NAME"),
     cupsQueue: read("CUPS_QUEUE"),
     unitsPerMm,
     cuttingWidthMm: readPositive("MAX_CROSSFEED_UNITS") / unitsPerMm,
-    defaultRotate,
     usbVendorId: readPositive("USB_VENDOR_ID"),
     usbProductId: readPositive("USB_PRODUCT_ID"),
   };

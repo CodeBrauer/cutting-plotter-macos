@@ -1,5 +1,5 @@
 /** Job settings and their translation into options for ./plot. */
-import type { Rotation } from "./profile";
+import { plotRotation, type Turn } from "./material";
 
 export type SizeSetting =
   | { mode: "as-exported" }
@@ -7,7 +7,7 @@ export type SizeSetting =
   | { mode: "fit-width"; widthMm: number };
 
 export interface JobSettings {
-  rotation: Rotation;
+  turn: Turn;
   mirror: boolean;
   size: SizeSetting;
   /** 0 keeps every point. */
@@ -27,9 +27,9 @@ export interface JobSettings {
 /** Exit codes of `./plot -O -o`. Anything else is an error. */
 export const PLOT_EXIT = { fits: 0, tooWide: 3 } as const;
 
-export function defaultSettings(rotation: Rotation, materialWidthMm: number): JobSettings {
+export function defaultSettings(materialWidthMm: number): JobSettings {
   return {
-    rotation,
+    turn: 0,
     mirror: false,
     size: { mode: "as-exported" },
     simplifyMm: 0.05,
@@ -68,7 +68,8 @@ export function buildOptions(settings: JobSettings, outputPath: string): string[
   }
 
   const material = positive("Material width", settings.materialWidthMm);
-  const options = ["-O", "-o", outputPath, "-W", material, "-r", String(settings.rotation)];
+  const options = ["-O", "-o", outputPath, "-W", material, "-r"];
+  options.push(String(plotRotation(settings.turn, settings.mirror)));
   options.push(...sizeOptions(settings.size));
   options.push("-s", settings.simplifyMm === 0 ? "0" : `${settings.simplifyMm}mm`);
   if (settings.mirror) options.push("-m");

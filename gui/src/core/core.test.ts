@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { jobSize, parseHpgl, type Point } from "./hpgl";
-import { toMaterial } from "./material";
+import { toMaterial, plotRotation, TURNS } from "./material";
 import { parseProfile } from "./profile";
 import { buildOptions, defaultSettings, type JobSettings } from "./settings";
 
@@ -120,7 +120,6 @@ describe("machine profile", () => {
       cupsQueue: "VEVOR_SK720L",
       unitsPerMm: 40,
       cuttingWidthMm: 630,
-      defaultRotate: 90,
       usbVendorId: 0x1a86,
       usbProductId: 0x5750,
     });
@@ -129,24 +128,23 @@ describe("machine profile", () => {
   it.each([
     [/^UNITS_PER_MM=.*$/m, "", "no UNITS_PER_MM"],
     [/^UNITS_PER_MM=.*$/m, "UNITS_PER_MM=abc", "invalid UNITS_PER_MM"],
-    [/^DEFAULT_ROTATE=.*$/m, "DEFAULT_ROTATE=45", "invalid DEFAULT_ROTATE"],
   ])("rejects a broken profile (%s -> '%s')", (from, to, message) => {
     expect(() => parseProfile(text.replace(from, to))).toThrow(message);
   });
 });
 
 describe("options for ./plot", () => {
-  const base = defaultSettings(90, 630);
+  const base = defaultSettings(630);
   const build = (changes: Partial<JobSettings>) => buildOptions({ ...base, ...changes }, "job.hpgl");
 
   it("builds a file with the defaults", () => {
-    expect(build({})).toEqual(["-O", "-o", "job.hpgl", "-W", "630", "-r", "90", "-s", "0.05mm"]);
+    expect(build({})).toEqual(["-O", "-o", "job.hpgl", "-W", "630", "-r", "270", "-s", "0.05mm"]);
   });
 
   it("passes every setting on", () => {
     expect(
       build({
-        rotation: 270,
+        turn: 90,
         mirror: true,
         size: { mode: "fit-width", widthMm: 600 },
         simplifyMm: 0,
@@ -158,7 +156,7 @@ describe("options for ./plot", () => {
         materialWidthMm: 305,
       }),
     ).toEqual([
-      "-O", "-o", "job.hpgl", "-W", "305", "-r", "270",
+      "-O", "-o", "job.hpgl", "-W", "305", "-r", "0",
       "-w", "600", "-s", "0", "-m", "-v", "30", "-P", "-u", "-f", "5", "-x",
     ]);
   });
@@ -185,5 +183,36 @@ describe("options for ./plot", () => {
     ["negative tolerance", { simplifyMm: -0.1 }],
   ])("rejects %s", (_, changes) => {
     expect(() => build(changes)).toThrow(RangeError);
+  });
+});
+
+describe("rotation dial", () => {
+  /** Where the top of the F is: its bar is longer than the foot of the stem. */
+  const topOf = (name: string) => {
+    const points = cutPaths(name)[0]!;
+    const xs = points.map((p) => p.x);
+    const ys = points.map((p) => p.y);
+    const extent = (values: number[]) => Math.max(...values) - Math.min(...values);
+    const sides = {
+      up: extent(points.filter((p) => p.y === Math.min(...ys)).map((p) => p.x)),
+      down: extent(points.filter((p) => p.y === Math.max(...ys)).map((p) => p.x)),
+      left: extent(points.filter((p) => p.x === Math.min(...xs)).map((p) => p.y)),
+      right: extent(points.filter((p) => p.x === Math.max(...xs)).map((p) => p.y)),
+    };
+    return extent(ys) > extent(xs)
+      ? sides.up > sides.down ? "up" : "down"
+      : sides.left > sides.right ? "left" : "right";
+  };
+
+  it.each([[0, "up"], [90, "right"], [180, "down"], [270, "left"]] as const)(
+    "%d degrees points the top %s",
+    (turn, direction) => {
+      const rotation = plotRotation(turn, false);
+      expect(topOf(rotation === 90 ? "f-default" : `f-rotate-${rotation}`)).toBe(direction);
+    },
+  );
+
+  it("turns the same way when mirrored", () => {
+    expect(TURNS.map((turn) => plotRotation(turn, true))).toEqual([270, 0, 90, 180]);
   });
 });

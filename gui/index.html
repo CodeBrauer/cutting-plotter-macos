@@ -21,6 +21,18 @@
 
       <fieldset>
         <legend>Material</legend>
+        <!-- The values are widths across the roll in mm. -->
+        <select id="material-preset" class="preset" aria-label="Material preset">
+          <option value="">Custom width…</option>
+          <option id="full-width">Full width</option>
+          <option value="297">A4 landscape, 297 × 210</option>
+          <option value="210">A4 portrait, 210 × 297</option>
+          <option value="200">20 cm</option>
+          <option value="300">30 cm</option>
+          <option value="310">31 cm</option>
+          <option value="600">60 cm</option>
+          <option value="620">62 cm</option>
+        </select>
         <div class="row">
           <label for="material">Width of the roll</label>
           <button type="button" class="info" aria-label="About the width of the roll" data-info="How wide the loaded vinyl is. Jobs that are wider cannot be sent. Leave it at the cutting width if the vinyl fills the machine.">i</button>
@@ -37,7 +49,7 @@
           <div class="beside">
             <div class="row">
               <span id="rotation-label">Rotation</span>
-              <button type="button" class="info" aria-label="About rotation" data-info="Turns the design on the vinyl. Use it to make a design fit the width or to waste less material. The preview shows how it will lie in front of you.">i</button>
+              <button type="button" class="info" aria-label="About rotation" data-info="Turns the design clockwise. At 0° it lies in front of you like in your design tool. Use it to make a design fit the width or to waste less material.">i</button>
             </div>
             <div class="row">
               <label class="check"><input type="checkbox" name="mirror" /> Mirror</label>
@@ -52,7 +64,7 @@
               <circle cx="64" cy="64" r="28" class="knob" />
               <path d="M64,41v10" class="pointer" />
             </svg>
-            <label class="at-0"><input type="radio" name="rotation" value="0" /><span>0°</span></label>
+            <label class="at-0"><input type="radio" name="rotation" value="0" checked /><span>0°</span></label>
             <label class="at-90"><input type="radio" name="rotation" value="90" /><span>90°</span></label>
             <label class="at-180"><input type="radio" name="rotation" value="180" /><span>180°</span></label>
             <label class="at-270"><input type="radio" name="rotation" value="270" /><span>270°</span></label>
