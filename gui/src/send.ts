@@ -5,6 +5,20 @@ import type { MachineProfile } from "./core/profile";
 
 const POLL_MS = 2000;
 
+/** What the confirmation shows and what is sent. */
+export interface Job {
+  hpgl: string;
+  fileName: string;
+  size: string;
+  changes: string[];
+  warnings: string[];
+}
+
+interface Outcome {
+  text: string;
+  failed: boolean;
+}
+
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 interface Status {
@@ -49,18 +63,33 @@ function hint({ state, waiting }: Status, queue: string): string {
   }
 }
 
+function fillList(id: string, texts: string[]): void {
+  const list = element(id);
+  list.hidden = texts.length === 0;
+  list.replaceChildren(
+    ...texts.map((text) => {
+      const item = document.createElement("li");
+      item.textContent = text;
+      return item;
+    }),
+  );
+}
+
 /** Returns a function to call whenever the current job changes. */
-export function initSending(profile: MachineProfile, currentJob: () => string | null): () => void {
+export function initSending(profile: MachineProfile, currentJob: () => Job | null): () => void {
   const cut = element<HTMLButtonElement>("cut");
   const dialog = element<HTMLDialogElement>("confirm");
   let status: Status = { state: "checking", waiting: 0 };
   let sending = false;
-  let outcome = "";
+  let outcome: Outcome | null = null;
 
   function render(): void {
     element("queue").dataset.state = sending ? "busy" : status.state;
     element("queue-label").textContent = sending ? "Sending…" : label(status);
-    element("queue-hint").textContent = outcome || hint(status, profile.cupsQueue);
+    const fault = hint(status, profile.cupsQueue);
+    // Instructions for a fault come first, and "sent" would contradict them.
+    if (fault && !outcome?.failed) outcome = null;
+    element("queue-hint").textContent = [fault, outcome?.text].filter(Boolean).join("\n");
     cut.disabled = sending || status.state !== "ready" || currentJob() === null;
   }
 
@@ -81,27 +110,34 @@ export function initSending(profile: MachineProfile, currentJob: () => string | 
   }
 
   async function send(areaTest: boolean): Promise<void> {
-    const hpgl = currentJob();
-    if (hpgl === null || sending) return;
+    const job = currentJob();
+    if (job === null || sending) return;
     sending = true;
-    outcome = "";
+    outcome = null;
     render();
     try {
-      await backend.sendJob(hpgl, areaTest);
+      await backend.sendJob(job.hpgl, areaTest);
       // CUPS only knows about the transfer, not about the blade.
-      outcome = areaTest
+      const text = areaTest
         ? "Area test sent. The plotter traces the outline with the blade up."
         : "Job sent. The app cannot see when the plotter has finished cutting.";
+      outcome = { text, failed: false };
     } catch (error) {
-      outcome = `Not sent. ${String(error)}`;
+      outcome = { text: `Not sent. ${String(error)}`, failed: true };
     }
     sending = false;
     await refresh();
   }
 
   cut.addEventListener("click", () => {
-    outcome = "";
-    element("confirm-size").textContent = element("status").textContent;
+    const job = currentJob();
+    if (job === null) return;
+    outcome = null;
+    render();
+    element("confirm-file").textContent = job.fileName;
+    element("confirm-size").textContent = job.size;
+    fillList("confirm-changes", job.changes);
+    fillList("confirm-warnings", job.warnings);
     dialog.returnValue = "";
     dialog.showModal();
   });
@@ -111,7 +147,7 @@ export function initSending(profile: MachineProfile, currentJob: () => string | 
   });
   element("print-center").addEventListener("click", () => {
     backend.openPrintCenter().catch((error: unknown) => {
-      outcome = String(error);
+      outcome = { text: String(error), failed: true };
       render();
     });
   });
@@ -122,5 +158,8 @@ export function initSending(profile: MachineProfile, currentJob: () => string | 
   render();
   void refresh();
   void poll();
-  return render;
+  return () => {
+    outcome = null;
+    render();
+  };
 }

@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { jobBox, parseHpgl, type Point } from "./hpgl";
 import { toMaterial, plotRotation, TURNS } from "./material";
 import { parseProfile } from "./profile";
-import { buildOptions, defaultSettings, type JobSettings } from "./settings";
+import { buildOptions, defaultSettings, describeChanges, type JobSettings } from "./settings";
 
 const REPO = resolve(import.meta.dirname, "../../..");
 const FIXTURES = join(REPO, "tests/fixtures");
@@ -198,6 +198,53 @@ describe("options for ./plot", () => {
     ["negative tolerance", { simplifyMm: -0.1 }],
   ])("rejects %s", (_, changes) => {
     expect(() => build(changes)).toThrow(RangeError);
+  });
+});
+
+describe("summary before cutting", () => {
+  const MACHINE_WIDTH = 630;
+  const changes = (settings: Partial<JobSettings>) =>
+    describeChanges({ ...defaultSettings(MACHINE_WIDTH), ...settings }, MACHINE_WIDTH);
+
+  it("stays empty for the defaults", () => {
+    expect(changes({})).toEqual([]);
+  });
+
+  it("names what changes the cut", () => {
+    expect(
+      changes({
+        mirror: true,
+        turn: 90,
+        size: { mode: "fit-width", widthMm: 60 },
+        fromRightMm: 10,
+        simplifyMm: 0,
+        precut: false,
+        speed: 100,
+      }),
+    ).toEqual([
+      "Mirrored",
+      "Turned by 90°",
+      "Scaled to a width of 60 mm",
+      "10 mm kept free on the right",
+      "Curves not simplified",
+      "Blade not aligned first",
+      "Speed 100 VS",
+    ]);
+  });
+
+  it("tells sheets from rolls", () => {
+    expect(changes({ material: { widthMm: 297, lengthMm: 210 } })).toEqual(["Sheet of 297 × 210 mm"]);
+    expect(changes({ material: { widthMm: 300, lengthMm: null } })).toEqual(["Material 300 mm wide"]);
+  });
+
+  it("describes the lines through the frame", () => {
+    expect(changes({ frameMm: 5 })).toEqual(["Weeding frame at 5 mm"]);
+    expect(changes({ frameMm: 5, frameLines: { mode: "gaps" } })).toEqual([
+      "Weeding frame at 5 mm, lines between the rows",
+    ]);
+    expect(changes({ frameMm: 5, frameLines: { mode: "custom", positions: [50] } })).toEqual([
+      "Weeding frame at 5 mm, 1 custom line",
+    ]);
   });
 });
 

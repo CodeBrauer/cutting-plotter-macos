@@ -65,6 +65,43 @@ function distance(name: string, mm: number): string {
   return String(mm);
 }
 
+const LINES_TEXT = { middle: "a line through the middle", gaps: "lines between the rows" } as const;
+
+function frameText(frameMm: number, lines: FrameLines | null): string {
+  const frame = `Weeding frame at ${frameMm} mm`;
+  if (lines === null) return frame;
+  if (lines.mode !== "custom") return `${frame}, ${LINES_TEXT[lines.mode]}`;
+  const count = lines.positions.length;
+  return `${frame}, ${count} custom ${count === 1 ? "line" : "lines"}`;
+}
+
+/** Names every setting that differs from the defaults, for a last check before cutting. */
+export function describeChanges(settings: JobSettings, machineWidthMm: number): string[] {
+  const defaults = defaultSettings(machineWidthMm);
+  const { material, size } = settings;
+  const texts: string[] = [];
+  if (settings.mirror) texts.push("Mirrored");
+  if (settings.turn !== defaults.turn) texts.push(`Turned by ${settings.turn}°`);
+  if (size.mode === "fit-width") texts.push(`Scaled to a width of ${size.widthMm} mm`);
+  if (size.mode === "source-dpi") texts.push(`Read at ${size.dpi} dpi`);
+  if (material.lengthMm !== null) {
+    texts.push(`Sheet of ${material.widthMm} × ${material.lengthMm} mm`);
+  } else if (material.widthMm !== machineWidthMm) {
+    texts.push(`Material ${material.widthMm} mm wide`);
+  }
+  if (settings.fromRightMm > 0) texts.push(`${settings.fromRightMm} mm kept free on the right`);
+  if (settings.fromFrontMm > 0) texts.push(`${settings.fromFrontMm} mm kept free at the front`);
+  if (settings.mergeShapes) texts.push("Overlapping shapes united");
+  if (settings.simplifyMm === 0) texts.push("Curves not simplified");
+  else if (settings.simplifyMm !== defaults.simplifyMm) {
+    texts.push(`Curves simplified by ${settings.simplifyMm} mm`);
+  }
+  if (settings.frameMm !== null) texts.push(frameText(settings.frameMm, settings.frameLines));
+  if (!settings.precut) texts.push("Blade not aligned first");
+  if (settings.speed !== null) texts.push(`Speed ${settings.speed} VS`);
+  return texts;
+}
+
 function sizeOptions(size: SizeSetting): string[] {
   switch (size.mode) {
     case "as-exported":

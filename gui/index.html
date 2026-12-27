@@ -15,8 +15,9 @@
     <form id="settings" class="settings" autocomplete="off">
       <header>
         <button type="button" id="open" title="Open SVG (⌘O)">Open SVG…</button>
-        <span id="file-name" class="file-name">No design loaded</span>
+        <span id="file-name" class="file-name">No design</span>
         <button type="button" id="remove" class="remove" title="Remove design (⌫)" aria-label="Remove design" hidden>×</button>
+        <button type="button" id="undo" class="undo" title="Bring the removed design back" hidden>Undo</button>
       </header>
 
       <fieldset class="material-module">
@@ -188,10 +189,16 @@
     </main>
     <div id="info-bubble" class="info-bubble" role="tooltip" popover="manual"></div>
 
-    <dialog id="confirm">
+    <dialog id="confirm" aria-labelledby="confirm-title">
       <form method="dialog">
-        <h2>Cut this job?</h2>
-        <p id="confirm-size"></p>
+        <h2 id="confirm-title">Cut this job?</h2>
+        <div class="summary">
+          <p id="confirm-file" class="confirm-file"></p>
+          <p id="confirm-size"></p>
+          <ul id="confirm-changes"></ul>
+          <ul id="confirm-warnings" class="warning"></ul>
+        </div>
+        <p>Check at the plotter:</p>
         <ul>
           <li>The material is loaded and clamped.</li>
           <li>The origin is set at the right edge.</li>

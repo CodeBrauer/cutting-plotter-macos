@@ -2,14 +2,16 @@ import * as backend from "./backend";
 import { jobBox, parseHpgl, type Segment } from "./core/hpgl";
 import { TURNS, type Material, type Turn } from "./core/material";
 import { parseProfile, type MachineProfile } from "./core/profile";
-import { buildOptions, PLOT_EXIT, type FrameLines, type JobSettings, type SizeSetting } from "./core/settings";
+import {
+  buildOptions, describeChanges, PLOT_EXIT, type FrameLines, type JobSettings, type SizeSetting,
+} from "./core/settings";
 import { findUnsupported, hasPhysicalSize } from "./core/svg";
 import { initInfoBubbles } from "./info";
 import { initLineEditor } from "./line-editor";
 import { initNumberWheel } from "./number-wheel";
 import { initPlayer } from "./player";
 import { drawPreview, formatMm, type Preview, type Zoom } from "./preview";
-import { initSending } from "./send";
+import { initSending, type Job } from "./send";
 
 const REBUILD_DELAY_MS = 250;
 
@@ -26,10 +28,19 @@ const preview = element<SVGSVGElement>("preview");
 
 let profile: MachineProfile;
 let jobPath = "";
-let design: { path: string; warnings: string[]; physicalSize: boolean } | null = null;
+interface Design {
+  path: string;
+  warnings: string[];
+  physicalSize: boolean;
+}
+let design: Design | null = null;
+/** The design removed last, until another one is opened. */
+let removed: Design | null = null;
+/** Counts opening, removing and undoing, so a file that loads late does not replace the choice. */
+let designChoice = 0;
 let segments: Segment[] = [];
-/** The HPGL on display, null unless it is up to date and fits the material. */
-let sendable: string | null = null;
+/** The job on display, null unless it is up to date and fits the material. */
+let sendable: Job | null = null;
 let jobChanged = () => {};
 let zoom: Zoom = "roll";
 let view: Preview | null = null;
@@ -97,8 +108,8 @@ function readMaterial(): Material {
   return { widthMm: usableWidth(), lengthMm: length ? Number(length) : null };
 }
 
-function setSendable(hpgl: string | null): void {
-  sendable = hpgl;
+function setSendable(job: Job | null): void {
+  sendable = job;
   jobChanged();
 }
 
@@ -163,6 +174,7 @@ function redraw(): void {
   }
   element<HTMLElement>("empty").hidden = design !== null;
   element<HTMLElement>("remove").hidden = design === null;
+  element<HTMLElement>("undo").hidden = removed === null;
 }
 
 function designNotices(settings: JobSettings): Notice[] {
@@ -200,7 +212,11 @@ function excessText(
   return `Too ${adjective} by ${formatMm(excess)}. The material is ${formatMm(materialMm)} ${adjective}${free}.`;
 }
 
-function showResult(result: backend.BuildResult, notices: Notice[], upToDate: boolean): void {
+const fileName = (path: string) => path.split("/").at(-1) ?? path;
+
+function showResult(
+  result: backend.BuildResult, source: Design, settings: JobSettings, notices: Notice[], upToDate: boolean,
+): void {
   const usable = result.exitCode === PLOT_EXIT.fits || result.exitCode === PLOT_EXIT.tooBig;
   if (!usable || result.hpgl === null) {
     fail(errorText(result.message) || "The design could not be converted.", notices);
@@ -219,23 +235,30 @@ function showResult(result: backend.BuildResult, notices: Notice[], upToDate: bo
     show(size, [...errors, ...notices]);
   } else {
     show(size, notices);
-    if (upToDate) setSendable(result.hpgl);
+    if (!upToDate) return;
+    setSendable({
+      hpgl: result.hpgl,
+      fileName: fileName(source.path),
+      size,
+      changes: describeChanges(settings, profile.cuttingWidthMm),
+      warnings: notices.map(({ text }) => text),
+    });
   }
 }
 
 async function build(): Promise<void> {
   if (!design) return;
-  const input = design.path;
+  const source = design;
   const builtRevision = revision;
   const settings = readSettings();
   const notices = designNotices(settings);
   try {
     const options = buildOptions(settings, jobPath);
     show("Converting…", notices);
-    const result = await backend.buildJob(input, options);
+    const result = await backend.buildJob(source.path, options);
     // Another file was opened meanwhile, its own build follows.
-    if (design?.path !== input) return;
-    showResult(result, notices, builtRevision === revision);
+    if (design?.path !== source.path) return;
+    showResult(result, source, settings, notices, builtRevision === revision);
   } catch (error) {
     fail(error instanceof Error ? error.message : String(error), notices);
   }
@@ -278,28 +301,54 @@ function settingsChanged(): void {
 }
 
 function removeDesign(): void {
+  designChoice += 1;
   revision += 1;
+  clearTimeout(timer);
+  removed = design;
   design = null;
   setSegments([]);
   setSendable(null);
-  element<HTMLElement>("file-name").textContent = "No design loaded";
+  element<HTMLElement>("file-name").textContent = "No design";
   show("");
+  // The button in use disappears, its counterpart takes over.
+  const wasFocused = document.activeElement === element("remove");
   redraw();
+  if (wasFocused) element<HTMLElement>("undo").focus();
+}
+
+async function undoRemove(): Promise<void> {
+  if (!removed) return;
+  designChoice += 1;
+  revision += 1;
+  design = removed;
+  removed = null;
+  element<HTMLElement>("file-name").textContent = fileName(design.path);
+  // An earlier build may still have to finish first.
+  show("Converting…");
+  redraw();
+  await buildLatest();
 }
 
 async function openDesign(path: string): Promise<void> {
+  const chosen = ++designChoice;
   revision += 1;
   // The build below already uses the latest settings.
   clearTimeout(timer);
   setSendable(null);
-  element<HTMLElement>("file-name").textContent = path.split("/").at(-1) ?? path;
+  removed = null;
+  // A forgotten mirror ruins the next design. Reloading the same file keeps it.
+  if (design?.path !== path) field("mirror").checked = false;
+  element<HTMLElement>("file-name").textContent = fileName(path);
   try {
-    const svg = new DOMParser().parseFromString(await backend.readSvg(path), "image/svg+xml");
+    const text = await backend.readSvg(path);
+    if (chosen !== designChoice) return;
+    const svg = new DOMParser().parseFromString(text, "image/svg+xml");
     if (svg.querySelector("parsererror") || svg.documentElement.localName !== "svg") {
       throw new Error("This file is not a valid SVG.");
     }
     design = { path, warnings: findUnsupported(svg), physicalSize: hasPhysicalSize(svg) };
   } catch (error) {
+    if (chosen !== designChoice) return;
     design = null;
     fail(error instanceof Error ? error.message : String(error));
     redraw();
@@ -373,8 +422,8 @@ async function start(): Promise<void> {
   element<HTMLButtonElement>("open").addEventListener("click", () => void chooseDesign());
   window.addEventListener("keydown", (event) => {
     if (element<HTMLDialogElement>("confirm").open) return;
-    const typing = event.target instanceof HTMLInputElement && event.target.type === "number";
-    if ((event.key === "Backspace" || event.key === "Delete") && !typing && design) {
+    const inControl = document.activeElement !== null && document.activeElement !== document.body;
+    if ((event.key === "Backspace" || event.key === "Delete") && !inControl && design) {
       event.preventDefault();
       removeDesign();
     }
@@ -390,6 +439,7 @@ async function start(): Promise<void> {
     },
   });
   element<HTMLButtonElement>("remove").addEventListener("click", removeDesign);
+  element<HTMLButtonElement>("undo").addEventListener("click", () => void undoRemove());
   jobChanged = initSending(profile, () => sendable);
 }
 
