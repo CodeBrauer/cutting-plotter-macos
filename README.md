@@ -31,6 +31,13 @@ runs on other Macs.
 
 On macOS 14, Control-click the app and choose **Open** instead of step 2.
 
+Or skip step 2 on any version by removing the download flag in Terminal. This turns
+off the macOS check for this app only, so do it only with a `.dmg` from the releases page:
+
+```bash
+xattr -dr com.apple.quarantine "/Applications/Cutting Plotter.app"
+```
+
 ### Command line
 
 ```bash
