@@ -6,6 +6,7 @@ import { buildOptions, PLOT_EXIT, type FrameLines, type JobSettings, type SizeSe
 import { findUnsupported, hasPhysicalSize } from "./core/svg";
 import { initInfoBubbles } from "./info";
 import { initLineEditor } from "./line-editor";
+import { initNumberWheel } from "./number-wheel";
 import { initPlayer } from "./player";
 import { drawPreview, formatMm, type Preview, type Zoom } from "./preview";
 import { initSending } from "./send";
@@ -368,6 +369,7 @@ async function start(): Promise<void> {
 
   form.addEventListener("submit", (event) => event.preventDefault());
   form.addEventListener("input", settingsChanged);
+  initNumberWheel(form);
   element<HTMLButtonElement>("open").addEventListener("click", () => void chooseDesign());
   window.addEventListener("keydown", (event) => {
     if (element<HTMLDialogElement>("confirm").open) return;
