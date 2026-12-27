@@ -7,7 +7,8 @@ Most of these machines ship with [SignMaster](https://www.signmaster.software/),
 which is Windows-only. The hardware itself speaks plain **HPGL** over a standard
 USB printer interface — something macOS has supported natively for decades. This
 repository provides the missing piece: a converter from SVG to correctly oriented
-HPGL, plus a one-command setup.
+HPGL, plus a one-command setup. Use it from the command line or through a small
+[Mac app](#the-app).
 
 Verified end-to-end on a **VEVOR SK-720L** (630 mm / 24.8" cutting width,
 720 mm / 28.3" paper feed), driven from Affinity Designer artwork.
@@ -28,6 +29,7 @@ Verified end-to-end on a **VEVOR SK-720L** (630 mm / 24.8" cutting width,
 - [Verify before you cut](#verify-before-you-cut)
 - [Exporting from Affinity Designer / Illustrator / Inkscape](#exporting-from-your-design-tool)
 - [Daily use](#daily-use)
+- [The app](#the-app)
 - [Supported machines](#supported-machines)
 - [Adding your machine](#adding-your-machine)
 - [Troubleshooting](#troubleshooting)
@@ -97,6 +99,7 @@ millimetres before you commit material to it.
 
 - macOS (tested on macOS 26, Apple Silicon; nothing here is version-specific)
 - [uv](https://docs.astral.sh/uv/) or pipx, to install vpype
+- For [the app](#the-app): macOS 14.5 or later on Apple Silicon
 - A design tool that exports SVG (Affinity Designer, Illustrator, Inkscape, Figma)
 
 ## Setup
@@ -367,6 +370,53 @@ Anything wider than the cutting width **aborts before sending**. A crash into th
 end stop should fail on your computer, not in your material.
 
 `-n` costs nothing and catches scaling mistakes before they become waste.
+
+## The app
+
+**Cutting Plotter** shows the job on the material before anything is cut. It
+runs the same `plot` script as the command line, so both cut exactly the same.
+
+- Open an SVG or drop it on the window. The preview shows the orientation, the
+  size in millimetres and whatever sticks out of the material
+- Everything from [Options](#options) you need day to day: material, position,
+  size, rotation, mirroring, weeding frame, uniting shapes, speed
+- Play the cut as a simulation
+- Warnings about parts of the SVG that would not be cut, such as text
+- **Cut…** asks before it sends anything and offers an area test with the blade
+  up. The state of the plotter and its queue is always visible
+
+The app knows when a job has been handed to the plotter, not when the plotter
+has finished cutting.
+
+### Install the app
+
+It needs macOS 14.5 or later on Apple Silicon. vpype and the print queue are not
+part of it, so go through [Setup](#setup) first. The conversion also uses
+Python 3, which comes with Apple's command line tools:
+
+```bash
+xcode-select --install
+```
+
+1. Get the `.dmg` from the
+   [releases page](https://github.com/CodeBrauer/cutting-plotter-macos/releases),
+   or [build it yourself](CONTRIBUTING.md#gui)
+2. Open it and drag **Cutting Plotter** into **Applications**
+3. Start the app. macOS blocks it the first time, see below
+
+### Allow the app to open
+
+The app is not notarised, because that takes a paid Apple developer account. For
+a downloaded copy macOS therefore says that it could not check the app for
+malware. Only continue if you got it from this repository:
+
+1. Close the message with **Done**, not **Move to Trash**
+2. Open **System Settings → Privacy & Security** and scroll down to **Security**
+3. Click **Open Anyway** next to Cutting Plotter and confirm
+
+On macOS 14, Control-click the app in Finder and choose **Open** instead. Either
+way this is only needed once per version. An app you built yourself is not
+blocked.
 
 ## Supported machines
 

@@ -29,6 +29,6 @@
       "../../devices/vevor-sk720l/profile.env": "devices/vevor-sk720l/profile.env",
       "../../devices/vevor-sk720l/device.toml": "devices/vevor-sk720l/device.toml"
     },
-    "macOS": { "signingIdentity": "-" }
+    "macOS": { "signingIdentity": "-", "minimumSystemVersion": "14.5" }
   }
 }

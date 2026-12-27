@@ -125,10 +125,11 @@ pnpm tauri dev      # run the app
 pnpm test           # core logic, against the same fixtures as the CLI
 pnpm typecheck
 (cd src-tauri && cargo test)
+pnpm tauri build    # app and disk image in src-tauri/target/release/bundle/
 ```
 
 - `src/core/`: plain TypeScript without any Tauri calls
-- `src/backend.ts`: the only module that talks to Tauri
+- `src/backend.ts`, `src/app-menu.ts`: the only modules that talk to Tauri
 - `src-tauri/`: runs `plot` and reads files, no plotter logic
 
 ## Code style
