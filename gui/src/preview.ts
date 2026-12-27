@@ -44,6 +44,7 @@ export function drawPreview(
   svg: SVGSVGElement,
   segments: Segment[],
   profile: MachineProfile,
+  materialWidthMm: number,
   zoom: Zoom,
 ): void {
   const { clientWidth: width, clientHeight: height } = svg;
@@ -53,7 +54,7 @@ export function drawPreview(
 
   const job = jobSize(segments, profile.unitsPerMm);
   const hasJob = job.widthMm > 0 || job.lengthMm > 0;
-  const tooWide = job.widthMm > profile.cuttingWidthMm;
+  const tooWide = job.widthMm > materialWidthMm;
 
   const showJob = zoom === "job" && hasJob;
   const viewWidthMm = showJob ? job.widthMm : Math.max(profile.cuttingWidthMm, job.widthMm);
@@ -70,7 +71,7 @@ export function drawPreview(
   const originY = height - MARGIN.bottom;
   const x = (mm: number) => originX - mm * scale;
   const y = (mm: number) => originY - mm * scale;
-  const edge = x(profile.cuttingWidthMm);
+  const edge = x(materialWidthMm);
 
   const defs = add(svg, "defs", {});
   const inside = add(defs, "clipPath", { id: "inside" });
@@ -107,7 +108,7 @@ export function drawPreview(
   }
 
   // Last, so the material comes out from underneath.
-  drawMachine(svg, edge, originX);
+  drawMachine(svg, x(profile.cuttingWidthMm), originX);
   add(svg, "circle", { cx: originX, cy: originY, r: 4, class: "origin" });
   add(svg, "text", { x: originX + 10, y: originY + 16, class: "label" }, "Origin");
 }

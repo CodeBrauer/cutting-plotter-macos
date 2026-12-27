@@ -6,6 +6,8 @@ export interface MachineProfile {
   unitsPerMm: number;
   cuttingWidthMm: number;
   defaultRotate: Rotation;
+  usbVendorId: number;
+  usbProductId: number;
 }
 
 export const ROTATIONS = [0, 90, 180, 270] as const;
@@ -44,5 +46,7 @@ export function parseProfile(text: string): MachineProfile {
     unitsPerMm,
     cuttingWidthMm: readPositive("MAX_CROSSFEED_UNITS") / unitsPerMm,
     defaultRotate,
+    usbVendorId: readPositive("USB_VENDOR_ID"),
+    usbProductId: readPositive("USB_PRODUCT_ID"),
   };
 }

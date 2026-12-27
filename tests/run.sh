@@ -22,7 +22,8 @@ f-width-60mm|mirror-test-f.svg|-w 60
 f-source-300dpi|mirror-test-f.svg|-D 300
 f-speed-no-precut|mirror-test-f.svg|-v 30 -P
 f-frame-5mm|mirror-test-f.svg|-f 5
-f-frame-mirror-60mm|mirror-test-f.svg|-f 5 -m -w 60"
+f-frame-mirror-60mm|mirror-test-f.svg|-f 5 -m -w 60
+f-area-test|mirror-test-f.svg|-f 5 -a"
 
 TMP="$(mktemp -d -t plottest)"
 trap 'rm -rf "$TMP"' EXIT
@@ -69,28 +70,44 @@ finished HPGL too wide|1|no|$TMP/wide.hpgl|
 finished HPGL too wide via PA|1|no|$TMP/wide-pa.hpgl|
 finished HPGL too wide via negative Y|1|no|$TMP/wide-negative.hpgl|
 finished HPGL too wide with -O|3|yes|$TMP/wide.hpgl|-O
+fits the material|0|yes|$F|-w 300 -W 300
+wider than the material|1|no|$F|-w 301 -W 300
+finished HPGL wider than the material|1|no|$TMP/fits.hpgl|-W 300
+material width cannot extend the machine|1|no|$F|-w 700 -W 900
+material of 0 mm is refused|2|no|$F|-W 0
+area test of a job that is too wide|1|no|$F|-w 700 -a
 design without paths|1|no|$TMP/text.svg|
 axis test Y|0|yes|tests/axis-y-crossfeed.hpgl|
 axis test X|0|yes|tests/axis-x-feed.hpgl|"
 
-check_limit() {
-  local name="$1" want_code="$2" want_file="$3" input="$4" opts="$5"
-  local out="$TMP/limit.hpgl" code=0 file=no
-  rm -f "$out"
+# Runs one case in the background. Every case has its own files.
+run_limit() {
+  local id="$1" input="$2" opts="$3" code=0
   # shellcheck disable=SC2086
-  ./plot -d "$DEVICE" -q no-such-queue $opts -o "$out" "$input" \
-    >"$TMP/limit.log" 2>&1 </dev/null || code=$?
-  [ -f "$out" ] && file=yes
+  ./plot -d "$DEVICE" -q no-such-queue $opts -o "$TMP/limit-$id.hpgl" "$input" \
+    >"$TMP/limit-$id.log" 2>&1 </dev/null || code=$?
+  echo "$code" > "$TMP/limit-$id.code"
+}
+
+ID=0
+while IFS='|' read -r name want_code want_file input opts; do
+  ID=$((ID + 1))
+  run_limit "$ID" "$input" "$opts" &
+done <<< "$LIMITS"
+wait
+
+ID=0
+while IFS='|' read -r name want_code want_file input opts; do
+  ID=$((ID + 1))
+  code="$(cat "$TMP/limit-$ID.code")"
+  file=no
+  [ -f "$TMP/limit-$ID.hpgl" ] && file=yes
   if [ "$code" = "$want_code" ] && [ "$file" = "$want_file" ]; then
     echo "ok   $name"
   else
     echo "FAIL $name: exit $code, file $file (expected exit $want_code, file $want_file)"
     FAILED=1
   fi
-}
-
-while IFS='|' read -r name code file input opts; do
-  check_limit "$name" "$code" "$file" "$input" "$opts"
 done <<< "$LIMITS"
 
 if REFUSED="$(./plot -d "$DEVICE" -q no-such-queue -O tests/mirror-test-f.svg 2>&1)" \
@@ -99,6 +116,74 @@ if REFUSED="$(./plot -d "$DEVICE" -q no-such-queue -O tests/mirror-test-f.svg 2>
   FAILED=1
 else
   echo "ok   -O without -o is refused"
+fi
+
+# Sending, with stand-ins for the CUPS commands that only record the job.
+STUB="$TMP/stub"
+mkdir "$STUB"
+cat > "$STUB/lp" <<EOF
+#!/bin/sh
+for file; do :; done
+cp "\$file" "\$SENT"
+echo "request id is no-such-queue-1 (1 file(s))"
+EOF
+cat > "$STUB/lpoptions" <<EOF
+#!/bin/sh
+echo "printer-state=\$STATE printer-state-reasons=none"
+EOF
+printf '#!/bin/sh\n' > "$STUB/lpstat"
+chmod +x "$STUB"/*
+
+# name | queue state (IPP) | expected exit code | file expected at the plotter | input | plot options
+SENDS="sends finished HPGL unchanged|3|0|$TMP/fits.hpgl|$TMP/fits.hpgl|
+sends the converted design|3|0|$FIXTURES/f-default.hpgl|$F|
+sends the area test only|3|0|$FIXTURES/f-area-test.hpgl|$F|-f 5 -a
+sends nothing when too wide|3|1||$TMP/wide.hpgl|
+sends nothing to a stopped queue|5|1||$TMP/fits.hpgl|
+sends nothing with -o|3|0||$TMP/fits.hpgl|-o $TMP/unused.hpgl"
+
+run_send() {
+  local id="$1" state="$2" input="$3" opts="$4" code=0
+  # shellcheck disable=SC2086
+  PATH="$STUB:$PATH" SENT="$TMP/sent-$id.hpgl" STATE="$state" \
+    ./plot -d "$DEVICE" -q no-such-queue $opts "$input" \
+    >"$TMP/send-$id.log" 2>&1 </dev/null || code=$?
+  echo "$code" > "$TMP/send-$id.code"
+}
+
+BEFORE="$(cksum "$F" "$TMP/fits.hpgl" "$TMP/wide.hpgl")"
+ID=0
+while IFS='|' read -r name state want_code want_file input opts; do
+  ID=$((ID + 1))
+  run_send "$ID" "$state" "$input" "$opts" &
+done <<< "$SENDS"
+wait
+
+ID=0
+while IFS='|' read -r name state want_code want_file input opts; do
+  ID=$((ID + 1))
+  code="$(cat "$TMP/send-$ID.code")"
+  sent="$TMP/sent-$ID.hpgl"
+  if [ "$code" != "$want_code" ]; then
+    echo "FAIL $name: exit $code (expected $want_code)"
+    sed 's/^/     /' "$TMP/send-$ID.log"
+    FAILED=1
+  elif [ -z "$want_file" ] && [ -f "$sent" ]; then
+    echo "FAIL $name: a job was sent"
+    FAILED=1
+  elif [ -n "$want_file" ] && ! cmp -s "$want_file" "$sent"; then
+    echo "FAIL $name: the plotter would not get $want_file"
+    FAILED=1
+  else
+    echo "ok   $name"
+  fi
+done <<< "$SENDS"
+
+if [ "$BEFORE" = "$(cksum "$F" "$TMP/fits.hpgl" "$TMP/wide.hpgl")" ]; then
+  echo "ok   input files are left alone"
+else
+  echo "FAIL input files were changed"
+  FAILED=1
 fi
 
 if [ "$FAILED" -ne 0 ]; then

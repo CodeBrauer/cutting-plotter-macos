@@ -87,8 +87,19 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 600; }
 .canvas svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .empty { position: absolute; inset: 0 0 56px; margin: auto; height: fit-content; text-align: center; color: #55585f; }
 
-footer { min-height: 60px; max-height: 40vh; overflow-y: auto; padding: 10px 16px; background: var(--panel); border-top: 1px solid var(--line); user-select: text; }
+footer { display: grid; grid-template-columns: 1fr minmax(0, 260px) auto; gap: 20px; min-height: 84px; max-height: 40vh; overflow-y: auto; padding: 10px 16px; background: var(--panel); border-top: 1px solid var(--line); user-select: text; }
 footer p { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lamp { display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; background: #8b8f98; }
+[data-state="ready"] .lamp { background: #2fa84f; }
+[data-state="busy"] .lamp { background: #e0a030; }
+:is([data-state="stopped"], [data-state="missing"]) .lamp { background: #d3382c; }
+footer .hint { margin-top: 4px; font-weight: 400; color: var(--muted); white-space: pre-wrap; }
+.actions { display: grid; gap: 6px; align-content: start; }
+.remove { padding: 0 7px; }
+dialog { max-width: 420px; padding: 20px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+dialog::backdrop { background: rgb(0 0 0 / 0.4); }
+dialog h2 { margin: 0 0 8px; font-size: 16px; }
+dialog menu { display: flex; justify-content: flex-end; gap: 8px; margin: 16px 0 0; padding: 0; }
 footer ul { margin: 4px 0 0; padding: 0; list-style: none; }
 footer li { white-space: pre-wrap; }
 .error { color: var(--error); }

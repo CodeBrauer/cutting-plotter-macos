@@ -10,7 +10,16 @@
       <header>
         <button type="button" id="open" title="Open SVG (⌘O)">Open SVG…</button>
         <span id="file-name" class="file-name">No design loaded</span>
+        <button type="button" id="remove" class="remove" title="Remove design (⌫)" aria-label="Remove design" hidden>×</button>
       </header>
+
+      <fieldset>
+        <legend>Material</legend>
+        <div class="row">
+          <label for="material">Width of the roll</label>
+          <span class="number"><input type="number" id="material" name="material" min="1" step="any" /> mm</span>
+        </div>
+      </fieldset>
 
       <fieldset>
         <legend>Position</legend>
@@ -69,11 +78,38 @@
         <svg id="preview" role="img" aria-label="The job on the material, seen from above"></svg>
         <p id="empty" class="empty">Drop an SVG here or open one to see it on the material.</p>
       </div>
-      <footer aria-live="polite">
-        <p id="status"></p>
-        <ul id="notices"></ul>
+      <footer>
+        <div class="report" aria-live="polite">
+          <p id="status"></p>
+          <ul id="notices"></ul>
+        </div>
+        <div id="queue" class="queue" data-state="unknown" aria-live="polite">
+          <p><span class="lamp"></span><span id="queue-label"></span></p>
+          <p id="queue-hint" class="hint"></p>
+        </div>
+        <div class="actions">
+          <button type="button" id="cut" class="primary" disabled>Cut…</button>
+          <button type="button" id="print-center">Print Center</button>
+        </div>
       </footer>
     </main>
+    <dialog id="confirm">
+      <form method="dialog">
+        <h2>Cut this job?</h2>
+        <p id="confirm-size"></p>
+        <ul>
+          <li>The material is loaded and clamped.</li>
+          <li>The origin is set at the right edge.</li>
+          <li>Blade pressure is set on the plotter.</li>
+        </ul>
+        <p>The area test traces the outline with the blade up, so you can see whether the job fits.</p>
+        <menu>
+          <button value="" autofocus>Cancel</button>
+          <button value="area-test">Area test</button>
+          <button value="cut" class="primary">Cut now</button>
+        </menu>
+      </form>
+    </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

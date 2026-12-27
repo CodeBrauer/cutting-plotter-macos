@@ -286,6 +286,7 @@ To fix it at the source, export with a preset that writes physical units
 ./plot -o job.hpgl in.svg  # build job.hpgl, send nothing
 ./plot -m design.svg       # mirrored, for heat transfer / iron-on vinyl
 ./plot -r 270 design.svg   # rotate: 0, 90 (default), 180, 270
+./plot -a design.svg       # area test: trace the outline with the blade up
 ./plot ready.hpgl          # send existing HPGL untouched, unless it is too wide
 ```
 
@@ -301,6 +302,8 @@ To fix it at the source, export with a preset that writes physical units
 | `-s TOL` | Path simplification tolerance, default `0.05mm`. `-s 0` keeps every point |
 | `-v N` | Cutting speed, sent as `VS`. The unit is machine specific — compare against your panel |
 | `-f MM` | Cut a weeding frame this far around the design. It comes on top of the `-w` size and counts towards the cutting width |
+| `-W MM` | Width of the loaded material. Refuses jobs wider than that instead of only checking the machine's cutting width |
+| `-a` | Area test: trace the outline of the job with the blade up, cut nothing |
 | `-P` | Skip the blade-alignment cut at the origin |
 | `-r 0\|90\|180\|270` | Rotation, in the SVG sense. Defaults to the machine profile's `DEFAULT_ROTATE` |
 | `-w MM` | Scale proportionally to this width across the roll |

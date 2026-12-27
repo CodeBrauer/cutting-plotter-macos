@@ -1,6 +1,8 @@
 mod plot;
+mod queue;
 
 use plot::BuildResult;
+use queue::QueueReport;
 use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -22,10 +24,14 @@ fn resources(app: &AppHandle) -> Result<PathBuf, String> {
     app.path().resource_dir().map_err(|e| e.to_string())
 }
 
-fn job_path(app: &AppHandle) -> Result<PathBuf, String> {
+fn cache_file(app: &AppHandle, name: &str) -> Result<PathBuf, String> {
     let dir = app.path().app_cache_dir().map_err(|e| e.to_string())?;
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    Ok(dir.join("job.hpgl"))
+    Ok(dir.join(name))
+}
+
+fn job_path(app: &AppHandle) -> Result<PathBuf, String> {
+    cache_file(app, "job.hpgl")
 }
 
 fn succeeds(script: &str) -> bool {
@@ -62,10 +68,32 @@ fn build_job(app: AppHandle, input: String, options: Vec<String>) -> Result<Buil
     plot::build(&resources(&app)?, &input, &options, &job_path(&app)?)
 }
 
+#[tauri::command(async)]
+fn send_job(app: AppHandle, hpgl: String, area_test: bool) -> Result<(), String> {
+    plot::send(&resources(&app)?, &hpgl, area_test, &cache_file(&app, "sent.hpgl")?)
+}
+
+#[tauri::command(async)]
+fn queue_report(queue: String, vendor_id: u32, product_id: u32) -> QueueReport {
+    queue::report(&queue, vendor_id, product_id)
+}
+
+#[tauri::command(async)]
+fn open_print_center() -> Result<(), String> {
+    queue::open_print_center()
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![load_setup, read_svg, build_job])
+        .invoke_handler(tauri::generate_handler![
+            load_setup,
+            read_svg,
+            build_job,
+            send_job,
+            queue_report,
+            open_print_center
+        ])
         .run(tauri::generate_context!())
         .expect("could not start the app");
 }

@@ -11,6 +11,8 @@
 #   ./plot -s 0 design.svg      keep every point (default simplifies to 0.05mm)
 #   ./plot -v 30 design.svg     set cutting speed via VS
 #   ./plot -f 5 design.svg      cut a weeding frame 5 mm around the design
+#   ./plot -W 300 design.svg    refuse jobs wider than the 300 mm material
+#   ./plot -a design.svg        area test: trace the outline with the blade up
 #   ./plot -P design.svg        skip the blade-alignment cut at the origin
 #   ./plot -m design.svg        mirrored, e.g. for heat transfer vinyl
 #   ./plot -d vevor-sk720l …    pick a machine from devices/
@@ -25,6 +27,8 @@ ALLOW_OVERWIDTH=""
 EXIT_OVERWIDTH=3   # same value as in lib/hpgl_align.py
 ALIGN_STATUS=0
 FRAME=""
+MATERIAL=""
+AREA_TEST=0
 MIRROR=""
 ROTATE=""
 FITWIDTH=""
@@ -44,7 +48,7 @@ export PATH="$HOME/.local/bin:$PATH"
 
 usage() { sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
-while getopts ":nmpPOo:f:r:w:D:s:v:d:q:h" opt; do
+while getopts ":nmpPOao:f:W:r:w:D:s:v:d:q:h" opt; do
   case "$opt" in
     n) DRYRUN=1 ;;
     o) OUTFILE="$OPTARG"
@@ -52,6 +56,8 @@ while getopts ":nmpPOo:f:r:w:D:s:v:d:q:h" opt; do
        [ -n "$OUTFILE" ] || { echo "Error: -o needs a file name." >&2; exit 1; } ;;
     O) ALLOW_OVERWIDTH="--allow-overwidth" ;;
     f) FRAME="--frame $OPTARG" ;;
+    W) MATERIAL="--material-width $OPTARG" ;;
+    a) AREA_TEST=1 ;;
     p) PREVIEW=1 ;;
     P) NOPRECUT="--no-precut" ;;
     v) VELOCITY="--velocity $OPTARG" ;;
@@ -105,19 +111,23 @@ source "$PROFILE"
 [ -n "$QUEUE_OVERRIDE" ] && CUPS_QUEUE="$QUEUE_OVERRIDE"
 [ -z "$ROTATE" ] && ROTATE="$DEFAULT_ROTATE"
 
+# Everything built here lands in this folder. HPGL may point at the user's own
+# file, so it is never removed by name.
+BUILD_DIR="$(mktemp -d -t plot)"
+trap 'rm -rf "${BUILD_DIR:?}"' EXIT
+
 if [[ "$IN" == *.hpgl ]]; then
   # Existing HPGL is left untouched -- otherwise the axis tests would be useless.
   # Only the width is checked: too wide drives the carriage into the end stop.
   HPGL="$IN"
-  "$ALIGN" "$HPGL" --check $ALLOW_OVERWIDTH \
+  "$ALIGN" "$HPGL" --check $ALLOW_OVERWIDTH $MATERIAL \
     --units-per-mm "$UNITS_PER_MM" \
     --max-crossfeed "$MAX_CROSSFEED_UNITS" || ALIGN_STATUS=$?
 else
   command -v vpype >/dev/null || {
     echo "Error: vpype is missing. Install it with: uv tool install vpype" >&2; exit 1; }
-  RAW="$(mktemp -t plotraw).hpgl"
-  HPGL="$(mktemp -t plot).hpgl"
-  trap 'rm -f "$RAW" "$HPGL"' EXIT
+  RAW="$BUILD_DIR/raw.hpgl"
+  HPGL="$BUILD_DIR/job.hpgl"
 
   echo "-> Converting $(basename "$IN") for $DEVICE_NAME …"
   # linemerge joins nearly touching paths, linesort shortens the travel moves.
@@ -144,7 +154,7 @@ else
 
   # Rotate the axes, align to the origin, verify the cutting width.
   "$ALIGN" "$RAW" -r "$ROTATE" $MIRROR $FITWIDTH $SRCDPI $VELOCITY $NOPRECUT \
-    $FRAME $ALLOW_OVERWIDTH \
+    $FRAME $ALLOW_OVERWIDTH $MATERIAL \
     --units-per-mm "$UNITS_PER_MM" \
     --max-crossfeed "$MAX_CROSSFEED_UNITS" \
     -o "$HPGL" || ALIGN_STATUS=$?
@@ -154,6 +164,13 @@ case "$ALIGN_STATUS" in
   0|"$EXIT_OVERWIDTH") ;;
   *) exit "$ALIGN_STATUS" ;;
 esac
+
+if [ "$AREA_TEST" -eq 1 ]; then
+  OUTLINE="$BUILD_DIR/outline.hpgl"
+  "$ALIGN" "$HPGL" --outline -o "$OUTLINE"
+  HPGL="$OUTLINE"
+  echo "-> Area test: tracing the outline with the blade up."
+fi
 
 if [ "$PREVIEW" -eq 1 ]; then
   PREVIEW_OUT="./$(basename "${IN%.*}")-preview.svg"

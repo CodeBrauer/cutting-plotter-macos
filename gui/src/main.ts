@@ -4,6 +4,7 @@ import { parseProfile, ROTATIONS, type MachineProfile } from "./core/profile";
 import { buildOptions, PLOT_EXIT, type JobSettings, type SizeSetting } from "./core/settings";
 import { findUnsupported, hasPhysicalSize } from "./core/svg";
 import { drawPreview, formatMm, type Zoom } from "./preview";
+import { initSending } from "./send";
 
 const REBUILD_DELAY_MS = 250;
 
@@ -22,6 +23,9 @@ let profile: MachineProfile;
 let jobPath = "";
 let design: { path: string; warnings: string[]; physicalSize: boolean } | null = null;
 let segments: Segment[] = [];
+/** The HPGL on display, null unless it is up to date and fits the material. */
+let sendable: string | null = null;
+let jobChanged = () => {};
 let zoom: Zoom = "roll";
 
 const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
@@ -47,7 +51,19 @@ function readSettings(): JobSettings {
     speed: field("speed-on").checked ? field("speed").valueAsNumber : null,
     precut: field("precut").checked,
     frameMm: field("frame-on").checked ? field("frame").valueAsNumber : null,
+    materialWidthMm: field("material").valueAsNumber,
   };
+}
+
+/** What can be cut: the machine or the material, whichever is narrower. */
+function usableWidth(): number {
+  const material = field("material").valueAsNumber;
+  return material > 0 ? Math.min(material, profile.cuttingWidthMm) : profile.cuttingWidthMm;
+}
+
+function setSendable(hpgl: string | null): void {
+  sendable = hpgl;
+  jobChanged();
 }
 
 function syncFields(): void {
@@ -71,8 +87,9 @@ function show(status: string, notices: Notice[] = []): void {
 }
 
 function redraw(): void {
-  if (profile) drawPreview(preview, segments, profile, zoom);
+  if (profile) drawPreview(preview, segments, profile, usableWidth(), zoom);
   element<HTMLElement>("empty").hidden = design !== null;
+  element<HTMLElement>("remove").hidden = design === null;
 }
 
 function designNotices(settings: JobSettings): Notice[] {
@@ -88,6 +105,7 @@ function designNotices(settings: JobSettings): Notice[] {
 
 function fail(text: string, notices: Notice[] = []): void {
   segments = [];
+  setSendable(null);
   show("No job", [{ level: "error", text }, ...notices]);
 }
 
@@ -100,7 +118,7 @@ function errorText(message: string): string {
     .join("\n");
 }
 
-function showResult(result: backend.BuildResult, notices: Notice[]): void {
+function showResult(result: backend.BuildResult, notices: Notice[], upToDate: boolean): void {
   const usable = result.exitCode === PLOT_EXIT.fits || result.exitCode === PLOT_EXIT.tooWide;
   if (!usable || result.hpgl === null) {
     fail(errorText(result.message) || "The design could not be converted.", notices);
@@ -111,17 +129,19 @@ function showResult(result: backend.BuildResult, notices: Notice[]): void {
   const { widthMm, lengthMm } = jobSize(segments, profile.unitsPerMm);
   const size = `${formatMm(widthMm)} across the roll, ${formatMm(lengthMm)} along it`;
   if (result.exitCode === PLOT_EXIT.tooWide) {
-    const excess = formatMm(widthMm - profile.cuttingWidthMm);
-    const text = `Too wide by ${excess}. The machine cuts up to ${profile.cuttingWidthMm} mm.`;
+    const excess = formatMm(widthMm - usableWidth());
+    const text = `Too wide by ${excess}. The usable width is ${formatMm(usableWidth())}.`;
     show(size, [{ level: "error", text }, ...notices]);
   } else {
     show(size, notices);
+    if (upToDate) setSendable(result.hpgl);
   }
 }
 
 async function build(): Promise<void> {
   if (!design) return;
   const input = design.path;
+  const builtRevision = revision;
   const settings = readSettings();
   const notices = designNotices(settings);
   try {
@@ -130,7 +150,7 @@ async function build(): Promise<void> {
     const result = await backend.buildJob(input, options);
     // Another file was opened meanwhile, its own build follows.
     if (design?.path !== input) return;
-    showResult(result, notices);
+    showResult(result, notices, builtRevision === revision);
   } catch (error) {
     fail(error instanceof Error ? error.message : String(error), notices);
   }
@@ -142,6 +162,8 @@ async function build(): Promise<void> {
 let timer: ReturnType<typeof setTimeout> | undefined;
 let building = false;
 let changed = false;
+/** Counts every change, so a build that finishes late is recognised as outdated. */
+let revision = 0;
 
 async function buildLatest(): Promise<void> {
   changed = true;
@@ -155,11 +177,25 @@ async function buildLatest(): Promise<void> {
 }
 
 function scheduleBuild(): void {
+  revision += 1;
+  setSendable(null);
   clearTimeout(timer);
   timer = setTimeout(() => void buildLatest(), REBUILD_DELAY_MS);
 }
 
+function removeDesign(): void {
+  revision += 1;
+  design = null;
+  segments = [];
+  setSendable(null);
+  element<HTMLElement>("file-name").textContent = "No design loaded";
+  show("");
+  redraw();
+}
+
 async function openDesign(path: string): Promise<void> {
+  revision += 1;
+  setSendable(null);
   element<HTMLElement>("file-name").textContent = path.split("/").at(-1) ?? path;
   try {
     const svg = new DOMParser().parseFromString(await backend.readSvg(path), "image/svg+xml");
@@ -207,6 +243,8 @@ async function start(): Promise<void> {
   form.querySelector<HTMLInputElement>(
     `[name="rotation"][value="${profile.defaultRotate}"]`,
   )!.checked = true;
+  field("material").value = String(profile.cuttingWidthMm);
+  field("material").max = String(profile.cuttingWidthMm);
   syncFields();
   redraw();
 
@@ -229,9 +267,16 @@ async function start(): Promise<void> {
   form.addEventListener("input", () => {
     syncFields();
     scheduleBuild();
+    if (!design) redraw();
   });
   element<HTMLButtonElement>("open").addEventListener("click", () => void chooseDesign());
   window.addEventListener("keydown", (event) => {
+    if (element<HTMLDialogElement>("confirm").open) return;
+    const typing = event.target instanceof HTMLInputElement && event.target.type === "number";
+    if ((event.key === "Backspace" || event.key === "Delete") && !typing && design) {
+      event.preventDefault();
+      removeDesign();
+    }
     if (event.metaKey && event.key === "o") {
       event.preventDefault();
       void chooseDesign();
@@ -239,8 +284,12 @@ async function start(): Promise<void> {
   });
   backend.onFileDrop({
     hover: (active) => stage.classList.toggle("drop-target", active),
-    drop: (path) => void openDesign(path),
+    drop: (path) => {
+      if (!element<HTMLDialogElement>("confirm").open) void openDesign(path);
+    },
   });
+  element<HTMLButtonElement>("remove").addEventListener("click", removeDesign);
+  jobChanged = initSending(profile, () => sendable);
 }
 
 start().catch((error: unknown) => fail(`The app could not start: ${String(error)}`));

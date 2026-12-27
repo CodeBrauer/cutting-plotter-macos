@@ -142,6 +142,26 @@ def check_width(path: str, max_crossfeed: int, upm: float,
     return EXIT_OVERWIDTH if allow_overwidth else 1
 
 
+def outline(infile: str, outfile: str | None) -> int:
+    """Turn a finished job into a trip around its bounding box, blade up."""
+    with open(infile, errors="replace") as fh:
+        points = [p for body in MOVE.findall(fh.read()) for p in parse_points(body)]
+    if not points:
+        print("x No coordinates found, nothing to outline.", file=sys.stderr)
+        return 2
+    x1, x2 = (round(f(p[0] for p in points)) for f in (min, max))
+    y1, y2 = (round(f(p[1] for p in points)) for f in (min, max))
+    corners = [(x1, y1), (x2, y1), (x2, y2), (x1, y2), (x1, y1), (0, 0)]
+    moves = "".join(f"PU{x},{y};" for x, y in corners)
+    result = f"IN;SP1;PA;{moves}SP0;"
+    if outfile:
+        with open(outfile, "w") as fh:
+            fh.write(result)
+    else:
+        sys.stdout.write(result)
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -156,6 +176,9 @@ def main() -> int:
     ap.add_argument("--max-crossfeed", type=int, default=DEFAULT_MAX_CROSSFEED,
                     help="cutting width in plotter units "
                          f"(default: {DEFAULT_MAX_CROSSFEED})")
+    ap.add_argument("--material-width", type=float, metavar="MM",
+                    help="width of the loaded material, if it is narrower than "
+                         "the cutting width")
     ap.add_argument("-w", "--fit-width", type=float, metavar="MM",
                     help="scale proportionally so the design measures this many "
                          "mm across the roll")
@@ -165,6 +188,9 @@ def main() -> int:
     ap.add_argument("--check", action="store_true",
                     help="only check that finished HPGL fits the cutting "
                          "width, write nothing")
+    ap.add_argument("--outline", action="store_true",
+                    help="replace finished HPGL by a trip around its bounding "
+                         "box with the blade up")
     ap.add_argument("--allow-overwidth", action="store_true",
                     help="write the output even if it exceeds the cutting "
                          f"width, and exit with {EXIT_OVERWIDTH}. For "
@@ -180,6 +206,16 @@ def main() -> int:
                          "units would otherwise be read as "
                          f"{SVG_USER_UNIT_DPI:g} dpi and come out too large")
     args = ap.parse_args()
+
+    if args.material_width is not None:
+        if not 0 < args.material_width < math.inf:
+            print("x --material-width must be above 0 mm.", file=sys.stderr)
+            return 2
+        args.max_crossfeed = min(args.max_crossfeed,
+                                 round(args.material_width * args.units_per_mm))
+
+    if args.outline:
+        return outline(args.infile, args.out)
 
     if args.check:
         return check_width(args.infile, args.max_crossfeed, args.units_per_mm,

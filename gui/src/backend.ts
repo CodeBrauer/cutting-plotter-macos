@@ -2,6 +2,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open } from "@tauri-apps/plugin-dialog";
+import type { MachineProfile } from "./core/profile";
+import type { QueueReport } from "./core/queue";
 
 export interface Setup {
   profile: string;
@@ -22,6 +24,18 @@ export const readSvg = (path: string) => invoke<string>("read_svg", { path });
 
 export const buildJob = (input: string, options: string[]) =>
   invoke<BuildResult>("build_job", { input, options });
+
+export const sendJob = (hpgl: string, areaTest: boolean) =>
+  invoke<void>("send_job", { hpgl, areaTest });
+
+export const queueReport = (profile: MachineProfile) =>
+  invoke<QueueReport>("queue_report", {
+    queue: profile.cupsQueue,
+    vendorId: profile.usbVendorId,
+    productId: profile.usbProductId,
+  });
+
+export const openPrintCenter = () => invoke<void>("open_print_center");
 
 export const chooseSvg = () =>
   open({ multiple: false, directory: false, filters: [{ name: "SVG", extensions: ["svg"] }] });

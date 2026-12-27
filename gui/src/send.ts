@@ -1,0 +1,126 @@
+/** Queue status, confirmation and sending. */
+import * as backend from "./backend";
+import { queueState, type QueueState } from "./core/queue";
+import type { MachineProfile } from "./core/profile";
+
+const POLL_MS = 2000;
+
+const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+interface Status {
+  state: QueueState | "checking" | "unknown";
+  waiting: number;
+}
+
+function label({ state, waiting }: Status): string {
+  switch (state) {
+    case "checking":
+      return "Checking the plotter…";
+    case "unknown":
+      return "Plotter status unavailable";
+    case "missing":
+      return "Plotter not set up";
+    case "stopped":
+      return "Queue stopped";
+    case "disconnected":
+      return "Plotter not connected";
+    case "busy":
+      return waiting > 1 ? `Transferring, ${waiting} jobs waiting` : "Transferring";
+    case "ready":
+      return "Plotter ready";
+  }
+}
+
+function hint({ state, waiting }: Status, queue: string): string {
+  switch (state) {
+    case "missing":
+      return "Run ./setup.sh from the repository once, with the plotter connected.";
+    case "stopped":
+      return (
+        "A transfer failed. Clear the queue before resuming it, or the backlog gets cut:\n" +
+        `cancel -a ${queue} && cupsenable ${queue}`
+      );
+    case "disconnected":
+      return waiting > 0
+        ? `${waiting} waiting, cut as soon as the plotter is connected. Cancel in Print Center if unwanted.`
+        : "Switch it on and check the USB cable.";
+    default:
+      return "";
+  }
+}
+
+/** Returns a function to call whenever the current job changes. */
+export function initSending(profile: MachineProfile, currentJob: () => string | null): () => void {
+  const cut = element<HTMLButtonElement>("cut");
+  const dialog = element<HTMLDialogElement>("confirm");
+  let status: Status = { state: "checking", waiting: 0 };
+  let sending = false;
+  let outcome = "";
+
+  function render(): void {
+    element("queue").dataset.state = sending ? "busy" : status.state;
+    element("queue-label").textContent = sending ? "Sending…" : label(status);
+    element("queue-hint").textContent = outcome || hint(status, profile.cupsQueue);
+    cut.disabled = sending || status.state !== "ready" || currentJob() === null;
+  }
+
+  async function refresh(): Promise<void> {
+    try {
+      const report = await backend.queueReport(profile);
+      status = { state: queueState(report), waiting: report.waitingJobs };
+    } catch {
+      status = { state: "unknown", waiting: 0 };
+    }
+    render();
+  }
+
+  async function poll(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+    if (!document.hidden) await refresh();
+    void poll();
+  }
+
+  async function send(areaTest: boolean): Promise<void> {
+    const hpgl = currentJob();
+    if (hpgl === null || sending) return;
+    sending = true;
+    outcome = "";
+    render();
+    try {
+      await backend.sendJob(hpgl, areaTest);
+      // CUPS only knows about the transfer, not about the blade.
+      outcome = areaTest
+        ? "Area test sent. The plotter traces the outline with the blade up."
+        : "Job sent. The app cannot see when the plotter has finished cutting.";
+    } catch (error) {
+      outcome = `Not sent. ${String(error)}`;
+    }
+    sending = false;
+    await refresh();
+  }
+
+  cut.addEventListener("click", () => {
+    outcome = "";
+    element("confirm-size").textContent = element("status").textContent;
+    dialog.returnValue = "";
+    dialog.showModal();
+  });
+  dialog.addEventListener("close", () => {
+    if (dialog.returnValue === "cut") void send(false);
+    if (dialog.returnValue === "area-test") void send(true);
+  });
+  element("print-center").addEventListener("click", () => {
+    backend.openPrintCenter().catch((error: unknown) => {
+      outcome = String(error);
+      render();
+    });
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) void refresh();
+  });
+  render();
+  void refresh();
+  void poll();
+  return render;
+}

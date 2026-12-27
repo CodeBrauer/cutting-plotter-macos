@@ -60,7 +60,10 @@ describe("agreement with lib/hpgl_preview.py", () => {
   beforeAll(() => { dir = mkdtempSync(join(tmpdir(), "preview-")); });
   afterAll(() => rmSync(dir, { recursive: true }));
 
-  const names = readdirSync(FIXTURES).map((f) => f.replace(/\.hpgl$/, ""));
+  // The area test cuts nothing, so there is nothing to draw.
+  const names = readdirSync(FIXTURES)
+    .map((f) => f.replace(/\.hpgl$/, ""))
+    .filter((name) => fixture(name).some((s) => s.penDown));
 
   it.each(names)("draws %s identically", (name) => {
     const out = join(dir, `${name}.svg`);
@@ -118,6 +121,8 @@ describe("machine profile", () => {
       unitsPerMm: 40,
       cuttingWidthMm: 630,
       defaultRotate: 90,
+      usbVendorId: 0x1a86,
+      usbProductId: 0x5750,
     });
   });
 
@@ -131,11 +136,11 @@ describe("machine profile", () => {
 });
 
 describe("options for ./plot", () => {
-  const base = defaultSettings(90);
+  const base = defaultSettings(90, 630);
   const build = (changes: Partial<JobSettings>) => buildOptions({ ...base, ...changes }, "job.hpgl");
 
   it("builds a file with the defaults", () => {
-    expect(build({})).toEqual(["-O", "-o", "job.hpgl", "-r", "90", "-s", "0.05mm"]);
+    expect(build({})).toEqual(["-O", "-o", "job.hpgl", "-W", "630", "-r", "90", "-s", "0.05mm"]);
   });
 
   it("passes every setting on", () => {
@@ -148,9 +153,11 @@ describe("options for ./plot", () => {
         speed: 30,
         precut: false,
         frameMm: 5,
+        materialWidthMm: 305,
       }),
     ).toEqual([
-      "-O", "-o", "job.hpgl", "-r", "270", "-w", "600", "-s", "0", "-m", "-v", "30", "-P", "-f", "5",
+      "-O", "-o", "job.hpgl", "-W", "305", "-r", "270",
+      "-w", "600", "-s", "0", "-m", "-v", "30", "-P", "-f", "5",
     ]);
   });
 
@@ -167,6 +174,7 @@ describe("options for ./plot", () => {
     ["DPI NaN", { size: { mode: "source-dpi", dpi: Number.NaN } }],
     ["negative speed", { speed: -1 }],
     ["frame 0", { frameMm: 0 }],
+    ["material width NaN", { materialWidthMm: Number.NaN }],
     ["infinite tolerance", { simplifyMm: Number.POSITIVE_INFINITY }],
     ["negative tolerance", { simplifyMm: -0.1 }],
   ])("rejects %s", (_, changes) => {

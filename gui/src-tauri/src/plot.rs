@@ -1,4 +1,4 @@
-//! Runs the bundled ./plot. Building a job never submits it.
+//! Runs the bundled ./plot. Only `send` submits a job, building never does.
 
 use serde::Serialize;
 use std::fs;
@@ -51,6 +51,32 @@ pub fn build(
         hpgl: fs::read_to_string(job).ok(),
         message: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
     })
+}
+
+/// Sends finished HPGL and returns what plot reported. plot checks the width
+/// and the queue again before it submits anything.
+pub fn send(root: &Path, hpgl: &str, area_test: bool, copy: &Path) -> Result<(), String> {
+    // A copy of its own, so a rebuild cannot change the job while it is sent.
+    fs::write(copy, hpgl).map_err(|e| e.to_string())?;
+    submit(&mut send_command(root, area_test, copy))
+}
+
+fn send_command(root: &Path, area_test: bool, job: &Path) -> Command {
+    let mut command = Command::new("/bin/bash");
+    command
+        .arg(root.join("plot"))
+        .args(["-d", DEVICE])
+        .args(area_test.then_some("-a"))
+        .arg(job);
+    command
+}
+
+fn submit(command: &mut Command) -> Result<(), String> {
+    let output = command.output().map_err(|e| format!("Could not run plot: {e}"))?;
+    if output.status.success() {
+        return Ok(());
+    }
+    Err(String::from_utf8_lossy(&output.stderr).trim().to_owned())
 }
 
 pub fn is_svg(path: &Path) -> bool {
@@ -111,6 +137,53 @@ mod tests {
             let error = build(&root(), "/x.svg", &options, &job("none")).unwrap_err();
             assert!(error.contains("Refusing"));
         }
+    }
+
+    /// Sends with stand-ins for the CUPS commands, so no test can reach a plotter.
+    /// Returns what lp was given.
+    fn send_to_stub(name: &str, hpgl: &str, area_test: bool) -> (Result<(), String>, Option<String>) {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("plot-stub-{}-{name}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let sent = dir.join("sent.hpgl");
+        for (command, script) in [
+            ("lp", "for file; do :; done; cp \"$file\" \"$SENT\"; echo request id is stub-1"),
+            ("lpoptions", "echo printer-state=3"),
+            ("lpstat", ""),
+        ] {
+            let path = dir.join(command);
+            fs::write(&path, format!("#!/bin/sh\n{script}\n")).unwrap();
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let job = dir.join("job.hpgl");
+        fs::write(&job, hpgl).unwrap();
+        let path = format!("{}:{}", dir.display(), std::env::var("PATH").unwrap());
+        let result =
+            submit(send_command(&root(), area_test, &job).env("PATH", path).env("SENT", &sent));
+        let received = fs::read_to_string(&sent).ok();
+        fs::remove_dir_all(&dir).unwrap();
+        (result, received)
+    }
+
+    #[test]
+    fn sends_the_job_unchanged() {
+        let hpgl = "IN;PU0,0;PD100,200;PU;";
+        assert_eq!(send_to_stub("job", hpgl, false), (Ok(()), Some(hpgl.to_owned())));
+    }
+
+    #[test]
+    fn the_area_test_never_lowers_the_blade() {
+        let (result, received) = send_to_stub("area", "IN;PU0,0;PD100,200;PU;", true);
+        let received = received.unwrap();
+        assert_eq!(result, Ok(()));
+        assert!(received.contains("PU100,200;") && !received.contains("PD"), "{received}");
+    }
+
+    #[test]
+    fn refuses_to_send_a_job_that_is_too_wide() {
+        let (result, received) = send_to_stub("wide", "IN;PU0,0;PD100,99999;PU;", false);
+        assert!(result.unwrap_err().contains("ABORTED"));
+        assert_eq!(received, None);
     }
 
     #[test]

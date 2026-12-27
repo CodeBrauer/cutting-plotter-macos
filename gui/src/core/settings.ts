@@ -17,12 +17,13 @@ export interface JobSettings {
   precut: boolean;
   /** null cuts no weeding frame. */
   frameMm: number | null;
+  materialWidthMm: number;
 }
 
 /** Exit codes of `./plot -O -o`. Anything else is an error. */
 export const PLOT_EXIT = { fits: 0, tooWide: 3 } as const;
 
-export function defaultSettings(rotation: Rotation): JobSettings {
+export function defaultSettings(rotation: Rotation, materialWidthMm: number): JobSettings {
   return {
     rotation,
     mirror: false,
@@ -31,6 +32,7 @@ export function defaultSettings(rotation: Rotation): JobSettings {
     speed: null,
     precut: true,
     frameMm: null,
+    materialWidthMm,
   };
 }
 
@@ -59,7 +61,8 @@ export function buildOptions(settings: JobSettings, outputPath: string): string[
     throw new RangeError("Simplify tolerance must not be negative");
   }
 
-  const options = ["-O", "-o", outputPath, "-r", String(settings.rotation)];
+  const material = positive("Material width", settings.materialWidthMm);
+  const options = ["-O", "-o", outputPath, "-W", material, "-r", String(settings.rotation)];
   options.push(...sizeOptions(settings.size));
   options.push("-s", settings.simplifyMm === 0 ? "0" : `${settings.simplifyMm}mm`);
   if (settings.mirror) options.push("-m");
