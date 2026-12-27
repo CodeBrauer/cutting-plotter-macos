@@ -1,6 +1,6 @@
 import * as backend from "./backend";
-import { jobSize, parseHpgl, type Segment } from "./core/hpgl";
-import { TURNS, type Turn } from "./core/material";
+import { jobBox, parseHpgl, type Segment } from "./core/hpgl";
+import { TURNS, type Material, type Turn } from "./core/material";
 import { parseProfile, type MachineProfile } from "./core/profile";
 import { buildOptions, PLOT_EXIT, type FrameLines, type JobSettings, type SizeSetting } from "./core/settings";
 import { findUnsupported, hasPhysicalSize } from "./core/svg";
@@ -79,7 +79,9 @@ function readSettings(): JobSettings {
     frameMm: field("frame-on").checked ? field("frame").valueAsNumber : null,
     frameLines: readFrameLines(),
     mergeShapes: field("merge").checked,
-    materialWidthMm: field("material").valueAsNumber,
+    material: { ...readMaterial(), widthMm: field("material").valueAsNumber },
+    fromRightMm: field("from-right").valueAsNumber,
+    fromFrontMm: field("from-front").valueAsNumber,
   };
 }
 
@@ -89,17 +91,27 @@ function usableWidth(): number {
   return material > 0 ? Math.min(material, profile.cuttingWidthMm) : profile.cuttingWidthMm;
 }
 
+function readMaterial(): Material {
+  const length = element<HTMLSelectElement>("material-preset").selectedOptions[0]?.dataset.length;
+  return { widthMm: usableWidth(), lengthMm: length ? Number(length) : null };
+}
+
 function setSendable(hpgl: string | null): void {
   sendable = hpgl;
   jobChanged();
 }
 
-/** Mirrors the roll width to its presets and its slider, which fills up to the thumb. */
+/**
+ * Mirrors the width to its presets and its slider, which fills up to the thumb.
+ * A typed width never selects a sheet, as that would also limit the length.
+ */
 function syncMaterial(): void {
   const preset = element<HTMLSelectElement>("material-preset");
   const width = String(field("material").valueAsNumber);
-  const isPreset = [...preset.options].some((option) => option.value === width);
-  preset.value = isPreset ? width : "";
+  if (preset.value !== width) {
+    const roll = [...preset.options].find((o) => o.value === width && !o.dataset.length);
+    preset.value = roll?.value ?? "";
+  }
 
   const slider = element<HTMLInputElement>("material-slider");
   slider.value = String(usableWidth());
@@ -144,7 +156,7 @@ function show(status: string, notices: Notice[] = []): void {
 
 function redraw(): void {
   if (profile) {
-    view = drawPreview(preview, segments, profile, usableWidth(), zoom);
+    view = drawPreview(preview, segments, profile, readMaterial(), zoom);
     view.showMoment(player.current());
   }
   element<HTMLElement>("empty").hidden = design !== null;
@@ -177,20 +189,32 @@ function errorText(message: string): string {
     .join("\n");
 }
 
+function excessText(
+  adjective: string, sizeMm: number, materialMm: number, freeMm: number, side: string,
+): string | null {
+  const excess = freeMm + sizeMm - materialMm;
+  if (excess <= 0) return null;
+  const free = freeMm > 0 ? `, with ${formatMm(freeMm)} kept free ${side}` : "";
+  return `Too ${adjective} by ${formatMm(excess)}. The material is ${formatMm(materialMm)} ${adjective}${free}.`;
+}
+
 function showResult(result: backend.BuildResult, notices: Notice[], upToDate: boolean): void {
-  const usable = result.exitCode === PLOT_EXIT.fits || result.exitCode === PLOT_EXIT.tooWide;
+  const usable = result.exitCode === PLOT_EXIT.fits || result.exitCode === PLOT_EXIT.tooBig;
   if (!usable || result.hpgl === null) {
     fail(errorText(result.message) || "The design could not be converted.", notices);
     return;
   }
 
   setSegments(parseHpgl(result.hpgl));
-  const { widthMm, lengthMm } = jobSize(segments, profile.unitsPerMm);
+  const { widthMm, lengthMm, fromRightMm, fromFrontMm } = jobBox(segments, profile.unitsPerMm);
   const size = `${formatMm(widthMm)} across, ${formatMm(lengthMm)} along`;
-  if (result.exitCode === PLOT_EXIT.tooWide) {
-    const excess = formatMm(widthMm - usableWidth());
-    const text = `Too wide by ${excess}. The usable width is ${formatMm(usableWidth())}.`;
-    show(size, [{ level: "error", text }, ...notices]);
+  if (result.exitCode === PLOT_EXIT.tooBig) {
+    const material = readMaterial();
+    const errors = [
+      excessText("wide", widthMm, material.widthMm, fromRightMm, "on the right"),
+      excessText("long", lengthMm, material.lengthMm ?? Infinity, fromFrontMm, "at the front"),
+    ].flatMap((text): Notice[] => (text ? [{ level: "error", text }] : []));
+    show(size, [...errors, ...notices]);
   } else {
     show(size, notices);
     if (upToDate) setSendable(result.hpgl);

@@ -27,8 +27,8 @@ SVG_USER_UNIT_DPI = 96.0      # what an SVG without physical units implies
 # the same header the vendor software emits.
 PRECUT = "PU0,0;PD1,1;PU0,0;"
 
-# Exit code for a job written despite exceeding the cutting width.
-EXIT_OVERWIDTH = 3
+# Exit code for a job written although it does not fit the material.
+EXIT_OVERSIZE = 3
 
 # The line through a weeding frame keeps this distance to the design. The vinyl
 # in between tears easily, and the design itself is never nicked.
@@ -263,27 +263,43 @@ def add_frame(text: str, x_max: int, y_max: int, lines: str = "") -> str:
     return text[:end] + frame + text[end:]
 
 
-def check_width(path: str, max_crossfeed: int, upm: float,
-                allow_overwidth: bool) -> int:
+def shift(text: str, dx: int, dy: int) -> str:
+    """Move the whole job away from the origin."""
+    def repl(m: re.Match) -> str:
+        points = parse_points(m.group(2))
+        return m.group(1) + ",".join(f"{x + dx:.0f},{y + dy:.0f}" for x, y in points)
+
+    return CMD.sub(repl, text)
+
+
+def check_size(path: str, max_crossfeed: int, max_feed: float, upm: float,
+               allow_oversize: bool) -> int:
     """Range-check finished HPGL without changing it."""
     # Files from other software may carry text in any encoding.
     with open(path, errors="replace") as fh:
         text = fh.read()
     try:
-        ys = [y for body in MOVE.findall(text) for _, y in parse_points(body)]
+        points = [p for body in MOVE.findall(text) for p in parse_points(body)]
     except ValueError as err:
-        print(f"x Cannot check the width of this HPGL: {err}.", file=sys.stderr)
+        print(f"x Cannot check the size of this HPGL: {err}.", file=sys.stderr)
         return 2
 
     # The carriage starts at 0, so that position counts as travel too.
-    travel = max(ys + [0]) - min(ys + [0])
-    if travel <= max_crossfeed:
+    along, across = (max(values) - min(values)
+                     for values in zip((0, 0), *points))
+    if across <= max_crossfeed and along <= max_feed:
         return 0
-    label = "TOO WIDE" if allow_overwidth else "ABORTED"
-    print(f"x {label}: this HPGL moves {travel / upm:.1f} mm across the roll, the "
-          f"cutting width is {max_crossfeed / upm:.0f} mm.\n"
-          "  Rebuild it from the design at a smaller size.", file=sys.stderr)
-    return EXIT_OVERWIDTH if allow_overwidth else 1
+    label = "ABORTED"
+    if across > max_crossfeed:
+        label = "TOO WIDE" if allow_oversize else label
+        print(f"x {label}: this HPGL moves {across / upm:.1f} mm across the roll, the "
+              f"cutting width is {max_crossfeed / upm:.0f} mm.", file=sys.stderr)
+    else:
+        label = "TOO LONG" if allow_oversize else label
+        print(f"x {label}: this HPGL moves {along / upm:.1f} mm along the material, "
+              f"which is {max_feed / upm:.0f} mm long.", file=sys.stderr)
+    print("  Rebuild it from the design at a smaller size.", file=sys.stderr)
+    return EXIT_OVERSIZE if allow_oversize else 1
 
 
 def outline(infile: str, outfile: str | None) -> int:
@@ -323,6 +339,13 @@ def main() -> int:
     ap.add_argument("--material-width", type=float, metavar="MM",
                     help="width of the loaded material, if it is narrower than "
                          "the cutting width")
+    ap.add_argument("--material-length", type=float, metavar="MM",
+                    help="length of the loaded material, if it is a sheet")
+    ap.add_argument("--from-right", type=float, default=0, metavar="MM",
+                    help="start this many mm to the left of the origin")
+    ap.add_argument("--from-front", type=float, default=0, metavar="MM",
+                    help="start this many mm behind the origin, towards the "
+                         "machine")
     ap.add_argument("-w", "--fit-width", type=float, metavar="MM",
                     help="scale proportionally so the design measures this many "
                          "mm across the roll")
@@ -337,13 +360,13 @@ def main() -> int:
                          "like 33,66")
     ap.add_argument("--check", action="store_true",
                     help="only check that finished HPGL fits the cutting "
-                         "width, write nothing")
+                         "width and the material, write nothing")
     ap.add_argument("--outline", action="store_true",
                     help="replace finished HPGL by a trip around its bounding "
                          "box with the blade up")
-    ap.add_argument("--allow-overwidth", action="store_true",
-                    help="write the output even if it exceeds the cutting "
-                         f"width, and exit with {EXIT_OVERWIDTH}. For "
+    ap.add_argument("--allow-oversize", action="store_true",
+                    help="write the output even if it does not fit the "
+                         f"material, and exit with {EXIT_OVERSIZE}. For "
                          "previews only, never send such a file")
     ap.add_argument("--no-precut", action="store_true",
                     help="skip the blade-alignment cut at the origin")
@@ -364,12 +387,23 @@ def main() -> int:
         args.max_crossfeed = min(args.max_crossfeed,
                                  round(args.material_width * args.units_per_mm))
 
+    max_feed = math.inf   # a roll has no limit in this direction
+    if args.material_length is not None:
+        if not 0 < args.material_length < math.inf:
+            print("x --material-length must be above 0 mm.", file=sys.stderr)
+            return 2
+        max_feed = round(args.material_length * args.units_per_mm)
+
+    if not all(0 <= mm < math.inf for mm in (args.from_right, args.from_front)):
+        print("x --from-right and --from-front cannot be negative.", file=sys.stderr)
+        return 2
+
     if args.outline:
         return outline(args.infile, args.out)
 
     if args.check:
-        return check_width(args.infile, args.max_crossfeed, args.units_per_mm,
-                           args.allow_overwidth)
+        return check_size(args.infile, args.max_crossfeed, max_feed,
+                          args.units_per_mm, args.allow_oversize)
 
     if args.fit_width and args.source_dpi:
         print("x Use either --fit-width or --source-dpi, not both: they both "
@@ -435,32 +469,43 @@ def main() -> int:
               "please report it.", file=sys.stderr)
         return 2
 
-    overwidth = st["y_max"] > args.max_crossfeed
-    if overwidth:
-        max_mm = args.max_crossfeed / upm
-        label = "TOO WIDE" if args.allow_overwidth else "ABORTED"
-        print(f"x {label}: {width_mm:.1f} mm across the roll exceeds the cutting "
-              f"width of {max_mm:.0f} mm.", file=sys.stderr)
-        # Only suggest rotating when rotating can actually help, i.e. when the
-        # other dimension would fit. Suggesting it regardless sends people
-        # round in circles.
-        if length_mm <= max_mm:
-            other = (args.rotate + 90) % 360
-            print(f"  Turning it would fit: the other dimension is "
-                  f"{length_mm:.1f} mm. Try -r {other}.", file=sys.stderr)
+    right, front = (round(mm * upm) for mm in (args.from_right, args.from_front))
+    if right or front:
+        print(f"-> Starts {args.from_right:g} mm from the right and "
+              f"{args.from_front:g} mm from the front", file=sys.stderr)
+
+    # What is left for the job once the distances to the edges are taken off.
+    room_across = args.max_crossfeed - right
+    room_along = max_feed - front
+    too_wide = st["y_max"] > room_across
+    oversize = too_wide or st["x_max"] > room_along
+    if oversize:
+        if too_wide:
+            label, size_mm, room, direction = "TOO WIDE", width_mm, room_across, "across"
         else:
-            # The frame keeps its distance when the design is scaled.
-            frame_mm = 2 * margin / upm
-            fit_mm = max_mm - frame_mm
-            fits = fit_mm / (width_mm - frame_mm) * 100
-            print(f"  Rotating would put {length_mm:.1f} mm across the roll "
-                  f"instead, which is too wide as well.\n"
-                  f"  Scale it down to at most {fits:.0f}% "
-                  f"(-w {fit_mm:.0f}), or resize it in your design tool.\n"
-                  f"  Note the feed direction is not limited -- only the "
-                  f"{max_mm:.0f} mm of carriage travel is.",
+            label, size_mm, room, direction = "TOO LONG", length_mm, room_along, "along"
+        if not args.allow_oversize:
+            label = "ABORTED"
+        print(f"x {label}: {size_mm:.1f} mm {direction} the material exceeds the "
+              f"{max(room, 0) / upm:.0f} mm available.", file=sys.stderr)
+        # Only suggest what actually helps, or people go round in circles.
+        # The frame keeps its distance when the design is scaled.
+        frame = 2 * margin
+        share = min((room_across - frame) / (st["y_max"] - frame)
+                    if st["y_max"] > frame else math.inf,
+                    (room_along - frame) / (st["x_max"] - frame)
+                    if st["x_max"] > frame else math.inf)
+        # --fit-width sets the width again after turning, so that would not help.
+        if (not args.fit_width and st["x_max"] <= room_across
+                and st["y_max"] <= room_along):
+            print(f"  Turning it would fit. Try -r {(args.rotate + 90) % 360}.",
                   file=sys.stderr)
-        if not args.allow_overwidth:
+        elif share > 0:
+            fit_mm = share * (st["y_max"] - frame) / upm
+            print(f"  Scale it down to at most {math.floor(share * 100)}% "
+                  f"(-w {math.floor(fit_mm)}), or resize it in your design tool.",
+                  file=sys.stderr)
+        if not args.allow_oversize:
             return 1
 
     extra = ""
@@ -480,12 +525,15 @@ def main() -> int:
         else:
             out = extra + out
 
+    if right or front:
+        out = shift(out, front, right)
+
     if args.out:
         with open(args.out, "w") as fh:
             fh.write(out)
     else:
         sys.stdout.write(out)
-    return EXIT_OVERWIDTH if overwidth else 0
+    return EXIT_OVERSIZE if oversize else 0
 
 
 if __name__ == "__main__":

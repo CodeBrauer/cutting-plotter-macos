@@ -11,10 +11,13 @@ export interface Segment {
   points: Point[];
 }
 
-export interface JobSize {
-  /** Across the roll, measured from the origin. */
+/** The area the blade cuts in, seen from the origin. */
+export interface JobBox {
+  fromRightMm: number;
+  fromFrontMm: number;
+  /** Across the roll. */
   widthMm: number;
-  /** Along the roll, measured from the origin. */
+  /** Along the roll. */
   lengthMm: number;
 }
 
@@ -49,14 +52,22 @@ export function parseHpgl(text: string): Segment[] {
   return segments;
 }
 
-export function jobSize(segments: Segment[], unitsPerMm: number): JobSize {
-  let maxX = 0;
-  let maxY = 0;
-  for (const { points } of segments) {
+export function jobBox(segments: Segment[], unitsPerMm: number): JobBox {
+  let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const { penDown, points } of segments) {
+    if (!penDown) continue;
     for (const { x, y } of points) {
+      minX = Math.min(minX, x);
+      minY = Math.min(minY, y);
       maxX = Math.max(maxX, x);
       maxY = Math.max(maxY, y);
     }
   }
-  return { widthMm: maxY / unitsPerMm, lengthMm: maxX / unitsPerMm };
+  if (maxX < minX) return { fromRightMm: 0, fromFrontMm: 0, widthMm: 0, lengthMm: 0 };
+  return {
+    fromRightMm: minY / unitsPerMm,
+    fromFrontMm: minX / unitsPerMm,
+    widthMm: (maxY - minY) / unitsPerMm,
+    lengthMm: (maxX - minX) / unitsPerMm,
+  };
 }

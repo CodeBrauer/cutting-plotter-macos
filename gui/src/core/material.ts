@@ -13,6 +13,12 @@ export function toMaterial(point: Point, unitsPerMm: number): Point {
   return { x: 0 - point.y / unitsPerMm, y: 0 - point.x / unitsPerMm };
 }
 
+export interface Material {
+  widthMm: number;
+  /** null for a roll, which has no end. */
+  lengthMm: number | null;
+}
+
 export const TURNS = [0, 90, 180, 270] as const;
 /** Clockwise, as the operator sees it. 0 is upright, like in the design tool. */
 export type Turn = (typeof TURNS)[number];

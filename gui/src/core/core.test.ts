@@ -3,7 +3,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { jobSize, parseHpgl, type Point } from "./hpgl";
+import { jobBox, parseHpgl, type Point } from "./hpgl";
 import { toMaterial, plotRotation, TURNS } from "./material";
 import { parseProfile } from "./profile";
 import { buildOptions, defaultSettings, type JobSettings } from "./settings";
@@ -97,13 +97,21 @@ describe("job size", () => {
     ["f-source-300dpi", 9.6, 16],
     ["f-frame-5mm", 40, 60],
   ])("%s is %d x %d mm", (name, widthMm, lengthMm) => {
-    const size = jobSize(fixture(name), UNITS_PER_MM);
+    const size = jobBox(fixture(name), UNITS_PER_MM);
     expect(size.widthMm).toBeCloseTo(widthMm, 1);
     expect(size.lengthMm).toBeCloseTo(lengthMm, 1);
   });
 
   it("is zero without any moves", () => {
-    expect(jobSize(parseHpgl("IN;SP0;"), UNITS_PER_MM)).toEqual({ widthMm: 0, lengthMm: 0 });
+    expect(jobBox(parseHpgl("IN;SP0;"), UNITS_PER_MM)).toEqual({
+      fromRightMm: 0, fromFrontMm: 0, widthMm: 0, lengthMm: 0,
+    });
+  });
+
+  it("knows the distance to the origin", () => {
+    expect(jobBox(fixture("f-offsets"), UNITS_PER_MM)).toEqual({
+      fromRightMm: 10, fromFrontMm: 20.5, widthMm: 40, lengthMm: 60,
+    });
   });
 
   it("rejects incomplete coordinates", () => {
@@ -138,7 +146,7 @@ describe("options for ./plot", () => {
   const build = (changes: Partial<JobSettings>) => buildOptions({ ...base, ...changes }, "job.hpgl");
 
   it("builds a file with the defaults", () => {
-    expect(build({})).toEqual(["-O", "-o", "job.hpgl", "-W", "630", "-r", "270", "-s", "0.05mm"]);
+    expect(build({})).toEqual(["-O", "-o", "job.hpgl", "-W", "630", "-r", "270", "-R", "0", "-F", "0", "-s", "0.05mm"]);
   });
 
   it("passes every setting on", () => {
@@ -153,10 +161,12 @@ describe("options for ./plot", () => {
         frameMm: 5,
         frameLines: { mode: "custom", positions: [20, 75] },
         mergeShapes: true,
-        materialWidthMm: 305,
+        material: { widthMm: 297, lengthMm: 210 },
+        fromRightMm: 10,
+        fromFrontMm: 20.5,
       }),
     ).toEqual([
-      "-O", "-o", "job.hpgl", "-W", "305", "-r", "0",
+      "-O", "-o", "job.hpgl", "-W", "297", "-r", "0", "-L", "210", "-R", "10", "-F", "20.5",
       "-w", "600", "-s", "0", "-m", "-v", "30", "-P", "-u", "-f", "5", "-x", "20,75",
     ]);
   });
@@ -178,7 +188,10 @@ describe("options for ./plot", () => {
     ["DPI NaN", { size: { mode: "source-dpi", dpi: Number.NaN } }],
     ["negative speed", { speed: -1 }],
     ["frame 0", { frameMm: 0 }],
-    ["material width NaN", { materialWidthMm: Number.NaN }],
+    ["material width NaN", { material: { widthMm: Number.NaN, lengthMm: null } }],
+    ["sheet length 0", { material: { widthMm: 210, lengthMm: 0 } }],
+    ["negative distance", { fromRightMm: -1 }],
+    ["empty distance", { fromFrontMm: Number.NaN }],
     ["infinite tolerance", { simplifyMm: Number.POSITIVE_INFINITY }],
     ["line at the edge", { frameMm: 5, frameLines: { mode: "custom", positions: [50, 100] } }],
     ["no lines", { frameMm: 5, frameLines: { mode: "custom", positions: [] } }],

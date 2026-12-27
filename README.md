@@ -296,7 +296,7 @@ To fix it at the source, export with a preset that writes physical units
 |---|---|
 | `-n` | Dry run. Convert, print the dimensions and the HPGL, send nothing |
 | `-o FILE` | Write the finished HPGL to `FILE`, send nothing |
-| `-O` | With `-o`: write the file even if the job is too wide, and exit with 3. For previews only — do not send that file |
+| `-O` | With `-o`: write the file even if the job does not fit the material, and exit with 3. For previews only — do not send that file |
 | `-m` | Mirror the output — for heat transfer and iron-on vinyl, which is applied face down |
 | `-p` | Also write `<name>-preview.svg` showing what will end up on the vinyl |
 | `-s TOL` | Path simplification tolerance, default `0.05mm`. `-s 0` keeps every point |
@@ -305,6 +305,9 @@ To fix it at the source, export with a preset that writes physical units
 | `-x WHERE` | With `-f`: also divide the frame, so the excess vinyl comes off in pieces. The lines leave out the design. `middle` cuts one line along the longer side, `gaps` cuts between the rows of a text (or like `middle` if there is no gap), `33,66` cuts at these percentages from the top of the design |
 | `-u` | Unite overlapping shapes into the outline you see — see below |
 | `-W MM` | Width of the loaded material. Refuses jobs wider than that instead of only checking the machine's cutting width |
+| `-L MM` | Length of the loaded material, if it is a sheet. Refuses jobs that would run over its end |
+| `-R MM` | Start this far from the right edge, counted from the origin set at the machine. Counts towards the width |
+| `-F MM` | Start this far from the front, to skip vinyl that is already used. Counts towards the length |
 | `-a` | Area test: trace the outline of the job with the blade up, cut nothing |
 | `-P` | Skip the blade-alignment cut at the origin |
 | `-r 0\|90\|180\|270` | Rotation, in the SVG sense. Defaults to the machine profile's `DEFAULT_ROTATE` |
@@ -347,7 +350,7 @@ If the result is upside down for your seating position, `-r 270` turns it
 around; the design's own orientation is unaffected.
 
 **Input handling:** anything ending in `.hpgl` is sent **unchanged** — no
-rotation, no alignment. Only the width is checked. That keeps hand-written test
+rotation, no alignment, no distance to the edges. Only the size is checked. That keeps hand-written test
 files meaningful. Everything else goes through vpype and `hpgl_align.py`.
 
 `-r` rotates but never mirrors, so a design cannot come out backwards by

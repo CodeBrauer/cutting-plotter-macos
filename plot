@@ -15,24 +15,28 @@
 #                               (or: middle, or percentages like 33,66)
 #   ./plot -u design.svg        unite overlapping shapes into one outline
 #   ./plot -W 300 design.svg    refuse jobs wider than the 300 mm material
+#   ./plot -L 210 design.svg    refuse jobs longer than the 210 mm sheet
+#   ./plot -R 10 -F 50 in.svg   start 10 mm from the right, 50 mm from the front
 #   ./plot -a design.svg        area test: trace the outline with the blade up
 #   ./plot -P design.svg        skip the blade-alignment cut at the origin
 #   ./plot -m design.svg        mirrored, e.g. for heat transfer vinyl
 #   ./plot -d vevor-sk720l …    pick a machine from devices/
-#   ./plot -O -o job.hpgl …     write the job even if too wide, then exit 3
+#   ./plot -O -o job.hpgl …     write the job even if it does not fit, then exit 3
 #   ./plot ready.hpgl           send existing HPGL unchanged
 #
 set -euo pipefail
 
 DRYRUN=0
 OUTFILE=""
-ALLOW_OVERWIDTH=""
-EXIT_OVERWIDTH=3   # same value as in lib/hpgl_align.py
+ALLOW_OVERSIZE=""
+EXIT_OVERSIZE=3   # same value as in lib/hpgl_align.py
 ALIGN_STATUS=0
 FRAME=""
 FRAME_LINES=""
 MERGE=0
 MATERIAL=""
+LENGTH=""
+OFFSETS=""
 AREA_TEST=0
 MIRROR=""
 ROTATE=""
@@ -53,17 +57,20 @@ export PATH="$HOME/.local/bin:$PATH"
 
 usage() { sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
-while getopts ":nmpPOauo:x:f:W:r:w:D:s:v:d:q:h" opt; do
+while getopts ":nmpPOauo:x:f:W:L:R:F:r:w:D:s:v:d:q:h" opt; do
   case "$opt" in
     n) DRYRUN=1 ;;
     o) OUTFILE="$OPTARG"
        # An empty name must not fall through to sending the job.
        [ -n "$OUTFILE" ] || { echo "Error: -o needs a file name." >&2; exit 1; } ;;
-    O) ALLOW_OVERWIDTH="--allow-overwidth" ;;
+    O) ALLOW_OVERSIZE="--allow-oversize" ;;
     f) FRAME="--frame $OPTARG" ;;
     x) FRAME_LINES="--frame-lines $OPTARG" ;;
     u) MERGE=1 ;;
     W) MATERIAL="--material-width $OPTARG" ;;
+    L) LENGTH="--material-length $OPTARG" ;;
+    R) OFFSETS="$OFFSETS --from-right $OPTARG" ;;
+    F) OFFSETS="$OFFSETS --from-front $OPTARG" ;;
     a) AREA_TEST=1 ;;
     p) PREVIEW=1 ;;
     P) NOPRECUT="--no-precut" ;;
@@ -81,9 +88,9 @@ while getopts ":nmpPOauo:x:f:W:r:w:D:s:v:d:q:h" opt; do
 done
 shift $((OPTIND - 1))
 
-# A job that is too wide drives the carriage into the end stop, so it may be
+# A job that does not fit can drive the carriage into the end stop, so it may be
 # written to a file for inspection but never sent.
-if [ -n "$ALLOW_OVERWIDTH" ] && [ -z "$OUTFILE" ]; then
+if [ -n "$ALLOW_OVERSIZE" ] && [ -z "$OUTFILE" ]; then
   echo "Error: -O only works together with -o." >&2
   exit 1
 fi
@@ -125,9 +132,9 @@ trap 'rm -rf "${BUILD_DIR:?}"' EXIT
 
 if [[ "$IN" == *.hpgl ]]; then
   # Existing HPGL is left untouched -- otherwise the axis tests would be useless.
-  # Only the width is checked: too wide drives the carriage into the end stop.
+  # Only the size is checked: too wide drives the carriage into the end stop.
   HPGL="$IN"
-  "$ALIGN" "$HPGL" --check $ALLOW_OVERWIDTH $MATERIAL \
+  "$ALIGN" "$HPGL" --check $ALLOW_OVERSIZE $MATERIAL $LENGTH \
     --units-per-mm "$UNITS_PER_MM" \
     --max-crossfeed "$MAX_CROSSFEED_UNITS" || ALIGN_STATUS=$?
 else
@@ -168,14 +175,14 @@ else
 
   # Rotate the axes, align to the origin, verify the cutting width.
   "$ALIGN" "$RAW" -r "$ROTATE" $MIRROR $FITWIDTH $SRCDPI $VELOCITY $NOPRECUT \
-    $FRAME $FRAME_LINES $ALLOW_OVERWIDTH $MATERIAL \
+    $FRAME $FRAME_LINES $ALLOW_OVERSIZE $MATERIAL $LENGTH $OFFSETS \
     --units-per-mm "$UNITS_PER_MM" \
     --max-crossfeed "$MAX_CROSSFEED_UNITS" \
     -o "$HPGL" || ALIGN_STATUS=$?
 fi
 
 case "$ALIGN_STATUS" in
-  0|"$EXIT_OVERWIDTH") ;;
+  0|"$EXIT_OVERSIZE") ;;
   *) exit "$ALIGN_STATUS" ;;
 esac
 

@@ -1,5 +1,5 @@
 /** Job settings and their translation into options for ./plot. */
-import { plotRotation, type Turn } from "./material";
+import { plotRotation, type Material, type Turn } from "./material";
 
 export type SizeSetting =
   | { mode: "as-exported" }
@@ -27,11 +27,14 @@ export interface JobSettings {
   frameLines: FrameLines | null;
   /** Cuts overlapping shapes as one. */
   mergeShapes: boolean;
-  materialWidthMm: number;
+  material: Material;
+  /** Distances of the job to the origin, which is the front right corner. */
+  fromRightMm: number;
+  fromFrontMm: number;
 }
 
 /** Exit codes of `./plot -O -o`. Anything else is an error. */
-export const PLOT_EXIT = { fits: 0, tooWide: 3 } as const;
+export const PLOT_EXIT = { fits: 0, tooBig: 3 } as const;
 
 export function defaultSettings(materialWidthMm: number): JobSettings {
   return {
@@ -44,7 +47,9 @@ export function defaultSettings(materialWidthMm: number): JobSettings {
     frameMm: null,
     frameLines: null,
     mergeShapes: false,
-    materialWidthMm,
+    material: { widthMm: materialWidthMm, lengthMm: null },
+    fromRightMm: 0,
+    fromFrontMm: 0,
   };
 }
 
@@ -53,6 +58,11 @@ function positive(label: string, value: number): string {
     throw new RangeError(`${label} must be greater than 0`);
   }
   return String(value);
+}
+
+function distance(name: string, mm: number): string {
+  if (!(mm >= 0) || !Number.isFinite(mm)) throw new RangeError(`${name} must be 0 or more`);
+  return String(mm);
 }
 
 function sizeOptions(size: SizeSetting): string[] {
@@ -81,9 +91,14 @@ export function buildOptions(settings: JobSettings, outputPath: string): string[
     throw new RangeError("Simplify tolerance must not be negative");
   }
 
-  const material = positive("Material width", settings.materialWidthMm);
+  const material = positive("Material width", settings.material.widthMm);
   const options = ["-O", "-o", outputPath, "-W", material, "-r"];
   options.push(String(plotRotation(settings.turn, settings.mirror)));
+  if (settings.material.lengthMm !== null) {
+    options.push("-L", positive("Material length", settings.material.lengthMm));
+  }
+  options.push("-R", distance("Distance from the right", settings.fromRightMm));
+  options.push("-F", distance("Distance from the front", settings.fromFrontMm));
   options.push(...sizeOptions(settings.size));
   options.push("-s", settings.simplifyMm === 0 ? "0" : `${settings.simplifyMm}mm`);
   if (settings.mirror) options.push("-m");

@@ -21,12 +21,12 @@
 
       <fieldset>
         <legend>Material</legend>
-        <!-- The values are widths across the roll in mm. -->
+        <!-- The values are widths across the roll in mm. Sheets also have a length. -->
         <select id="material-preset" class="preset" aria-label="Material preset">
           <option value="">Custom width…</option>
           <option id="full-width">Full width</option>
-          <option value="297">A4 landscape, 297 × 210</option>
-          <option value="210">A4 portrait, 210 × 297</option>
+          <option value="297" data-length="210">A4 landscape, 297 × 210</option>
+          <option value="210" data-length="297">A4 portrait, 210 × 297</option>
           <option value="200">20 cm</option>
           <option value="300">30 cm</option>
           <option value="310">31 cm</option>
@@ -34,12 +34,12 @@
           <option value="620">62 cm</option>
         </select>
         <div class="row">
-          <label for="material">Width of the roll</label>
-          <button type="button" class="info" aria-label="About the width of the roll" data-info="How wide the loaded vinyl is. Jobs that are wider cannot be sent. Leave it at the cutting width if the vinyl fills the machine.">i</button>
+          <label for="material">Width</label>
+          <button type="button" class="info" aria-label="About the material" data-info="How wide the loaded vinyl is. Leave it at the full width if the vinyl fills the machine. The A4 presets are sheets and also limit the length. Jobs that do not fit cannot be sent.">i</button>
           <span class="number"><input type="number" id="material" name="material" min="1" step="any" /> mm</span>
         </div>
         <div class="slider">
-          <input type="range" id="material-slider" min="10" step="1" aria-label="Width of the roll in mm" />
+          <input type="range" id="material-slider" min="10" step="1" aria-label="Width of the material in mm" />
         </div>
       </fieldset>
 
@@ -69,6 +69,16 @@
             <label class="at-180"><input type="radio" name="rotation" value="180" /><span>180°</span></label>
             <label class="at-270"><input type="radio" name="rotation" value="270" /><span>270°</span></label>
           </div>
+        </div>
+        <div class="row">
+          <label for="from-right">From the right</label>
+          <button type="button" class="info" aria-label="About the distance from the right" data-info="Keeps this much vinyl free on the right, counted from the origin you set at the plotter. Use it when the origin is close to the edge of the vinyl or of a pinch roller.">i</button>
+          <span class="number"><input type="number" id="from-right" name="from-right" value="0" min="0" step="any" /> mm</span>
+        </div>
+        <div class="row">
+          <label for="from-front">From the front</label>
+          <button type="button" class="info" aria-label="About the distance from the front" data-info="Keeps this much vinyl free at the front, counted from the origin. Use it to skip a part that is already used.">i</button>
+          <span class="number"><input type="number" id="from-front" name="from-front" value="0" min="0" step="any" /> mm</span>
         </div>
       </fieldset>
 

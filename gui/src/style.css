@@ -342,8 +342,8 @@ dialog menu { display: flex; justify-content: flex-end; gap: 10px; margin: 20px 
 .label { fill: var(--muted); font-size: 11px; }
 .dimension path { fill: none; stroke: var(--tick); }
 .dimension text { fill: var(--text); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.dimension.too-wide path { stroke: var(--error); }
-.dimension.too-wide text { fill: var(--error); }
+.dimension.too-big path { stroke: var(--error); }
+.dimension.too-big text { fill: var(--error); }
 
 /* Round controls, shared by the machine and the rotation dial */
 .cap-top { stop-color: var(--cap-top); }

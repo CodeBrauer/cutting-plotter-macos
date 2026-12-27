@@ -29,6 +29,8 @@ rows-gaps|text-rows.svg|-r 270 -f 5 -x gaps
 rows-gaps-rotate-0-mirror|text-rows.svg|-r 0 -m -f 5 -x gaps
 rows-custom|text-rows.svg|-r 270 -f 5 -x 20,75
 rows-custom-rotate-90|text-rows.svg|-r 90 -f 5 -x 20,75
+f-offsets|mirror-test-f.svg|-f 5 -R 10 -F 20.5
+f-offsets-area-test|mirror-test-f.svg|-f 5 -R 10 -F 20.5 -a
 merged-shapes|overlapping-shapes.svg|-u
 merged-frame-line|overlapping-shapes.svg|-u -f 5 -x middle"
 
@@ -86,6 +88,16 @@ wider than the material|1|no|$F|-w 301 -W 300
 finished HPGL wider than the material|1|no|$TMP/fits.hpgl|-W 300
 material width cannot extend the machine|1|no|$F|-w 700 -W 900
 material of 0 mm is refused|2|no|$F|-W 0
+fits next to the free edge|0|yes|$F|-w 280 -W 300 -R 20
+free edge makes it too wide|1|no|$F|-w 281 -W 300 -R 20
+free edge wider than the material|1|no|$F|-W 300 -R 400
+negative distance is refused|2|no|$F|-R -5
+fits the sheet|0|yes|$F|-r 270 -L 50
+longer than the sheet|1|no|$F|-r 270 -L 49.9
+longer than the sheet is written with -O|3|yes|$F|-r 270 -L 49.9 -O
+distance makes it longer than the sheet|1|no|$F|-r 270 -L 60 -F 11
+sheet of 0 mm is refused|2|no|$F|-L 0
+finished HPGL longer than the sheet|1|no|$TMP/fits.hpgl|-L 2
 area test of a job that is too wide|1|no|$F|-w 700 -a
 design without paths|1|no|$TMP/text.svg|
 axis test Y|0|yes|tests/axis-y-crossfeed.hpgl|
