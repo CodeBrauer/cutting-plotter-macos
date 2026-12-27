@@ -139,7 +139,7 @@ if [[ "$IN" == *.hpgl ]]; then
     --max-crossfeed "$MAX_CROSSFEED_UNITS" || ALIGN_STATUS=$?
 else
   command -v vpype >/dev/null || {
-    echo "Error: vpype is missing. Install it with: uv tool install vpype" >&2; exit 1; }
+    echo "Error: vpype is missing. Install it with ./setup.sh" >&2; exit 1; }
   RAW="$BUILD_DIR/raw.hpgl"
   HPGL="$BUILD_DIR/job.hpgl"
 

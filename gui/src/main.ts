@@ -12,6 +12,7 @@ import { initNumberWheel } from "./number-wheel";
 import { initPlayer } from "./player";
 import { drawPreview, formatMm, type Preview, type Zoom } from "./preview";
 import { initSending, type Job } from "./send";
+import { initCopyButtons, initSetup } from "./setup";
 
 const REBUILD_DELAY_MS = 250;
 
@@ -362,22 +363,7 @@ async function chooseDesign(): Promise<void> {
   if (path) await openDesign(path);
 }
 
-function missingTools(setup: backend.Setup): Notice[] {
-  const notices: Notice[] = [];
-  if (!setup.hasPython) {
-    notices.push({
-      level: "error",
-      text: "Python is missing. Run “xcode-select --install” in Terminal, then restart this app.",
-    });
-  }
-  if (!setup.hasVpype) {
-    notices.push({
-      level: "error",
-      text: "vpype is missing. Run “uv tool install vpype” in Terminal, then restart this app.",
-    });
-  }
-  return notices;
-}
+const dialogIsOpen = () => document.querySelector("dialog[open]") !== null;
 
 async function start(): Promise<void> {
   initInfoBubbles();
@@ -412,19 +398,19 @@ async function start(): Promise<void> {
   // Without it the app keeps the default menu and works all the same.
   backend.installMenu().catch(console.error);
 
-  const missing = missingTools(setup);
-  if (missing.length > 0) {
-    show("Setup needed", missing);
-    element<HTMLButtonElement>("open").disabled = true;
-    return;
-  }
+  element("setup-command").textContent = setup.setupCommand;
+  initCopyButtons();
+  await initSetup(profile, acceptDesigns);
+}
 
+function acceptDesigns(): void {
+  element<HTMLButtonElement>("open").disabled = false;
   form.addEventListener("submit", (event) => event.preventDefault());
   form.addEventListener("input", settingsChanged);
   initNumberWheel(form);
   element<HTMLButtonElement>("open").addEventListener("click", () => void chooseDesign());
   window.addEventListener("keydown", (event) => {
-    if (element<HTMLDialogElement>("confirm").open) return;
+    if (dialogIsOpen()) return;
     const inControl = document.activeElement !== null && document.activeElement !== document.body;
     if ((event.key === "Backspace" || event.key === "Delete") && !inControl && design) {
       event.preventDefault();
@@ -434,7 +420,7 @@ async function start(): Promise<void> {
   backend.onFileDrop({
     hover: (active) => stage.classList.toggle("drop-target", active),
     drop: (path) => {
-      if (!element<HTMLDialogElement>("confirm").open) void openDesign(path);
+      if (!dialogIsOpen()) void openDesign(path);
     },
   });
   element<HTMLButtonElement>("remove").addEventListener("click", removeDesign);

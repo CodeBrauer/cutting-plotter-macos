@@ -87,7 +87,7 @@ export async function installMenu(): Promise<void> {
   });
   const plotter = await Submenu.new({
     text: "Plotter",
-    items: [await press("Print Center", "#print-center")],
+    items: [await press("Print Center", "#print-center"), await press("Set Up…", "#open-setup")],
   });
   const windows = await Submenu.new({
     text: "Window",

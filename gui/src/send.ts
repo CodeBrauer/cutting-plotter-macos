@@ -45,15 +45,12 @@ function label({ state, waiting }: Status): string {
   }
 }
 
-function hint({ state, waiting }: Status, queue: string): string {
+function hint({ state, waiting }: Status): string {
   switch (state) {
     case "missing":
-      return "Run ./setup.sh from the repository once, with the plotter connected.";
+      return "Create the print queue once, with the plotter connected.";
     case "stopped":
-      return (
-        "A transfer failed. Clear the queue before resuming it, or the backlog gets cut:\n" +
-        `cancel -a ${queue} && cupsenable ${queue}`
-      );
+      return "A transfer failed. This clears the queue, so the backlog is not cut, and resumes it:";
     case "disconnected":
       return waiting > 0
         ? `${waiting} waiting, cut as soon as the plotter is connected. Cancel in Print Center if unwanted.`
@@ -79,6 +76,8 @@ function fillList(id: string, texts: string[]): void {
 export function initSending(profile: MachineProfile, currentJob: () => Job | null): () => void {
   const cut = element<HTMLButtonElement>("cut");
   const dialog = element<HTMLDialogElement>("confirm");
+  element("queue-command").textContent =
+    `cancel -a ${profile.cupsQueue} && cupsenable ${profile.cupsQueue}`;
   let status: Status = { state: "checking", waiting: 0 };
   let sending = false;
   let outcome: Outcome | null = null;
@@ -86,10 +85,12 @@ export function initSending(profile: MachineProfile, currentJob: () => Job | nul
   function render(): void {
     element("queue").dataset.state = sending ? "busy" : status.state;
     element("queue-label").textContent = sending ? "Sending…" : label(status);
-    const fault = hint(status, profile.cupsQueue);
+    const fault = hint(status);
     // Instructions for a fault come first, and "sent" would contradict them.
     if (fault && !outcome?.failed) outcome = null;
     element("queue-hint").textContent = [fault, outcome?.text].filter(Boolean).join("\n");
+    element("queue-fix").hidden = status.state !== "stopped";
+    element("open-setup").hidden = status.state !== "missing";
     cut.disabled = sending || status.state !== "ready" || currentJob() === null;
   }
 

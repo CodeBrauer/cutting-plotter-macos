@@ -331,6 +331,13 @@ dialog ul { margin: 8px 0; padding-left: 20px; }
 .summary p { margin: 0; }
 .summary ul { margin: 6px 0 0; }
 .confirm-file { font-weight: 650; overflow-wrap: anywhere; }
+.command { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+.command code { flex: 1; min-width: 0; padding: 7px 10px; font: 11px/1.45 ui-monospace, monospace; overflow-wrap: anywhere; user-select: text; background: var(--well); border: 1px solid var(--outline); border-radius: 7px; }
+dialog .checks { padding: 4px 14px; list-style: none; background: var(--well); border: 1px solid var(--outline); border-radius: 9px; }
+.checks li { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0; }
+.checks output { font-weight: 650; color: var(--warning); }
+.checks [data-present="true"] output { color: var(--muted); }
+dialog .hint { color: var(--muted); }
 dialog menu { display: flex; justify-content: flex-end; gap: 10px; margin: 20px 0 0; padding: 0; }
 
 /* Vinyl and what is drawn on it */

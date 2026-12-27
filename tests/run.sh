@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # run.sh -- compare the HPGL built by ./plot with the reference fixtures.
 #
-# Always builds with -o, so nothing is ever sent to a plotter.
+# Nothing is ever sent to a plotter or installed: builds use -o, and stand-ins
+# replace the commands of CUPS and the installers.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -208,6 +209,70 @@ else
   echo "FAIL input files were changed"
   FAILED=1
 fi
+
+# Setup, with stand-ins for everything it could install or change.
+# name | expected exit code | expected calls | answer | installed | plotter
+SETUPS="setup creates only the queue when the rest is there|0|lpadmin|n|vpype uv|usb
+setup installs vpype with uv|0|uv lpadmin|y|uv|usb
+setup prefers an installed pipx over Homebrew|0|pipx lpadmin|y|pipx brew|usb
+setup gets uv from Homebrew|0|brew uv lpadmin|y|brew|usb
+setup falls back to the uv installer|0|curl uv lpadmin|y||usb
+setup installs nothing without a yes|1||n|uv|usb
+setup asks for a missing plotter|1||n|vpype|
+setup accepts an existing queue without the plotter|0||n|vpype|queue
+setup opens the installer of the command line tools|1|xcode-select|n|vpype no-tools|usb"
+
+run_setup() { # id, answer, installed, plotter
+  local id="$1" answer="$2" installed="$3" plotter="$4"
+  local bin="$TMP/setup-$id" code=0
+  mkdir -p "$bin" "$bin/home"
+  # Each stand-in notes its call. Installers leave behind what they install.
+  cat > "$bin/stub" <<'STUB'
+#!/bin/bash
+name="$(basename "$0")"
+add() { ln -s "$BIN/stub" "$BIN/$1"; }
+case "$name $*" in
+  "xcode-select -p") [ ! -e "$BIN/no-tools" ]; exit ;;
+  "lpinfo "*) [ "$PLOTTER" != usb ] || echo "direct usb://wch.cn/USB2.0%20To%20Serial%20Port"; exit ;;
+  "lpstat "*) [ "$PLOTTER" = queue ]; exit ;;
+esac
+echo "$name" >> "$BIN/calls"
+case "$name" in
+  uv|pipx) add vpype ;;
+  brew) add uv ;;
+  curl) echo "ln -s '$BIN/stub' '$BIN/uv'" ;;
+esac
+STUB
+  chmod +x "$bin/stub"
+  for command in lpadmin lpinfo lpstat xcode-select curl $installed; do
+    ln -s "$bin/stub" "$bin/$command"
+  done
+  echo "$answer" | env -i HOME="$bin/home" BIN="$bin" PLOTTER="$plotter" \
+    PATH="$bin:/usr/bin:/bin" ./setup.sh >"$bin/log" 2>&1 || code=$?
+  echo "$code" > "$bin/code"
+}
+
+ID=0
+while IFS='|' read -r name want_code want_calls answer installed plotter; do
+  ID=$((ID + 1))
+  run_setup "$ID" "$answer" "$installed" "$plotter" &
+done <<< "$SETUPS"
+wait
+
+ID=0
+while IFS='|' read -r name want_code want_calls answer installed plotter; do
+  ID=$((ID + 1))
+  bin="$TMP/setup-$ID"
+  code="$(cat "$bin/code")"
+  calls="$( (cat "$bin/calls" 2>/dev/null || true) | xargs)"
+  if [ "$code" = "$want_code" ] && [ "$calls" = "$want_calls" ]; then
+    echo "ok   $name"
+  else
+    echo "FAIL $name: exit $code (expected $want_code), called '$calls' (expected '$want_calls')"
+    sed 's/^/     /' "$bin/log"
+    FAILED=1
+  fi
+done <<< "$SETUPS"
 
 if [ "$FAILED" -ne 0 ]; then
   echo "Fixtures were built with vpype $FIXTURE_VPYPE, installed: $(vpype --version 2>/dev/null || echo none)"

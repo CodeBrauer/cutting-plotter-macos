@@ -18,6 +18,8 @@ struct Setup {
     job_path: String,
     has_vpype: bool,
     has_python: bool,
+    /// Installs whatever is missing, to be run in Terminal.
+    setup_command: String,
 }
 
 fn resources(app: &AppHandle) -> Result<PathBuf, String> {
@@ -34,13 +36,18 @@ fn job_path(app: &AppHandle) -> Result<PathBuf, String> {
     cache_file(app, "job.hpgl")
 }
 
+fn shell_quote(text: &str) -> String {
+    format!("'{}'", text.replace('\'', r"'\''"))
+}
+
 fn succeeds(script: &str) -> bool {
     Command::new("/bin/bash").args(["-c", script]).output().is_ok_and(|o| o.status.success())
 }
 
 #[tauri::command(async)]
 fn load_setup(app: AppHandle) -> Result<Setup, String> {
-    let profile = resources(&app)?.join("devices").join(plot::DEVICE).join("profile.env");
+    let root = resources(&app)?;
+    let profile = root.join("devices").join(plot::DEVICE).join("profile.env");
     Ok(Setup {
         profile: fs::read_to_string(&profile)
             .map_err(|e| format!("{}: {e}", profile.display()))?,
@@ -51,6 +58,7 @@ fn load_setup(app: AppHandle) -> Result<Setup, String> {
         has_python: succeeds(
             "[ \"$(command -v python3)\" != /usr/bin/python3 ] || xcode-select -p",
         ),
+        setup_command: format!("bash {}", shell_quote(&root.join("setup.sh").to_string_lossy())),
     })
 }
 
@@ -124,4 +132,19 @@ fn main() {
         ])
         .run(tauri::generate_context!())
         .expect("could not start the app");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn quotes_paths_for_the_shell() {
+        let path = "/Applications/Bob's Apps/$HOME/setup.sh";
+        let output = Command::new("/bin/bash")
+            .args(["-c", &format!("printf %s {}", shell_quote(path))])
+            .output()
+            .unwrap();
+        assert_eq!(String::from_utf8_lossy(&output.stdout), path);
+    }
 }

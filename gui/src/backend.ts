@@ -12,6 +12,8 @@ export interface Setup {
   jobPath: string;
   hasVpype: boolean;
   hasPython: boolean;
+  /** Installs whatever is missing, to be run in Terminal. */
+  setupCommand: string;
 }
 
 export interface BuildResult {

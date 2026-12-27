@@ -14,7 +14,7 @@
     </svg>
     <form id="settings" class="settings" autocomplete="off">
       <header>
-        <button type="button" id="open" title="Open SVG (⌘O)">Open SVG…</button>
+        <button type="button" id="open" disabled title="Open SVG (⌘O)">Open SVG…</button>
         <span id="file-name" class="file-name">No design</span>
         <button type="button" id="remove" class="remove" title="Remove design (⌫)" aria-label="Remove design" hidden>×</button>
         <button type="button" id="undo" class="undo" title="Bring the removed design back" hidden>Undo</button>
@@ -180,6 +180,11 @@
           <h2>Plotter</h2>
           <p><span class="lamp"></span><span id="queue-label"></span></p>
           <p id="queue-hint" class="hint"></p>
+          <div id="queue-fix" class="command" hidden>
+            <code id="queue-command"></code>
+            <button type="button" data-copy="queue-command">Copy</button>
+          </div>
+          <button type="button" id="open-setup" hidden>Set up…</button>
         </div>
         <div class="actions">
           <button type="button" id="cut" class="go" title="Check and cut the job (⌘P)" disabled>Cut…</button>
@@ -210,6 +215,26 @@
           <button value="area-test">Area test</button>
           <button value="cut" class="go">Cut now</button>
         </menu>
+      </form>
+    </dialog>
+    <dialog id="setup" aria-labelledby="setup-title">
+      <form method="dialog">
+        <h2 id="setup-title">Set up this Mac</h2>
+        <ul class="checks">
+          <li id="setup-python">Python, part of Apple’s command line tools<output></output></li>
+          <li id="setup-vpype">vpype, converts the designs<output></output></li>
+          <li id="setup-queue">Print queue for the plotter<output></output></li>
+        </ul>
+        <div id="setup-todo">
+          <p>Connect the plotter, switch it on and run this in Terminal. It asks before it installs anything.</p>
+          <div class="command">
+            <code id="setup-command"></code>
+            <button type="button" data-copy="setup-command" class="go">Copy</button>
+          </div>
+          <p class="hint">This window keeps checking and tells you when everything is ready.</p>
+        </div>
+        <p id="setup-done" hidden>Everything is ready.</p>
+        <menu><button value="">Close</button></menu>
       </form>
     </dialog>
     <script type="module" src="/src/main.ts"></script>
