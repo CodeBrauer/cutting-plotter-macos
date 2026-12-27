@@ -70,7 +70,7 @@ itself is. One axis is flipped to compensate — `flip` in `hpgl_align.py`. `-m`
 cancels that flip, which is what heat transfer vinyl needs.
 
 A mirrored F and a rotated F look alike at a glance, so check orientation with
-`./plot -p` rather than on the machine.
+`./plot -n -p` rather than on the machine.
 
 With `DEFAULT_ROTATE=90` the result sits rotated 180° as seen from the
 operator's seat, because material is cut towards the back. Set
