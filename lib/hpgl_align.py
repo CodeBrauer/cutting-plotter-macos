@@ -30,6 +30,12 @@ PRECUT = "PU0,0;PD1,1;PU0,0;"
 # Exit code for a job written despite exceeding the cutting width.
 EXIT_OVERWIDTH = 3
 
+# The line through a weeding frame keeps this distance to the design. The vinyl
+# in between tears easily, and the design itself is never nicked.
+LINE_GAP_MM = 0.5
+MIN_LINE_MM = 1.0
+CLOSED_TOLERANCE_MM = 0.2
+
 # Commands that end a job. The weeding frame goes in front of them.
 TRAILER = re.compile(r"(?:PU;|SP0;|IN;|\s)*$")
 
@@ -112,9 +118,83 @@ def transform(text: str, deg: int, mirror: bool,
     return out, stats
 
 
-def add_frame(text: str, x_max: int, y_max: int) -> str:
+def cut_paths(text: str) -> list[list[tuple[float, float]]]:
+    """Every connected blade-down path, including the point it starts from."""
+    paths: list[list[tuple[float, float]]] = []
+    position = (0.0, 0.0)
+    cutting = False
+    for command, body in CMD.findall(text):
+        points = parse_points(body)
+        if command.upper() == "PU":
+            cutting = False
+        elif points:
+            if not cutting:
+                paths.append([position])
+            paths[-1].extend(points)
+            cutting = True
+        if points:
+            position = points[-1]
+    return paths
+
+
+def blocked_ranges(path: list[tuple[float, float]], level: float,
+                   gap: float, tolerance: float) -> list[tuple[float, float]]:
+    """Where a line at y = level would touch the path or the area inside it."""
+    ranges = []
+    crossings = []
+    closed = math.dist(path[0], path[-1]) <= tolerance
+    ends = path[1:] + (path[:1] if closed else [])
+    for (x1, y1), (x2, y2) in zip(path, ends):
+        low, high = level - gap, level + gap
+        if max(y1, y2) >= low and min(y1, y2) <= high:
+            # The part of this edge that comes closer than the gap.
+            if y1 != y2:
+                at = [x1 + (min(max(y, low), high) - y1) * (x2 - x1) / (y2 - y1)
+                      for y in (y1, y2)]
+            else:
+                at = [x1, x2]
+            ranges.append((min(at) - gap, max(at) + gap))
+        if (y1 <= level) != (y2 <= level):
+            x = x1 + (level - y1) * (x2 - x1) / (y2 - y1)
+            crossings.append((x, 1 if y2 > y1 else -1))
+    if closed:
+        # Counting turns instead of crossings also covers overlapping loops.
+        turns = 0
+        crossings.sort()
+        for (x, direction), following in zip(crossings, crossings[1:]):
+            turns += direction
+            if turns:
+                ranges.append((x, following[0]))
+    return ranges
+
+
+def weeding_line(text: str, x_max: int, y_max: int, upm: float) -> str:
+    """Halve the frame along its longer side, without cutting into the design."""
+    along_feed = x_max >= y_max
+    length, level = (x_max, y_max / 2) if along_feed else (y_max, x_max / 2)
+    blocked = []
+    for path in cut_paths(text):
+        if not along_feed:
+            path = [(y, x) for x, y in path]
+        blocked += blocked_ranges(path, level, LINE_GAP_MM * upm,
+                                  CLOSED_TOLERANCE_MM * upm)
+
+    pieces = []
+    free_from = 0.0
+    for start, end in sorted(blocked) + [(length, length)]:
+        if start - free_from >= MIN_LINE_MM * upm:
+            pieces.append((round(free_from), round(start)))
+        free_from = max(free_from, end)
+
+    at = round(level)
+    if along_feed:
+        return "".join(f"PU{a},{at};PD{b},{at};" for a, b in pieces)
+    return "".join(f"PU{at},{a};PD{at},{b};" for a, b in pieces)
+
+
+def add_frame(text: str, x_max: int, y_max: int, line: str = "") -> str:
     """Append a rectangle around the job. Cut last, so the vinyl stays put."""
-    frame = f"PU0,0;PD{x_max},0,{x_max},{y_max},0,{y_max},0,0;"
+    frame = f"{line}PU0,0;PD{x_max},0,{x_max},{y_max},0,{y_max},0,0;"
     end = TRAILER.search(text).start()
     return text[:end] + frame + text[end:]
 
@@ -185,6 +265,9 @@ def main() -> int:
     ap.add_argument("-f", "--frame", type=float, metavar="MM",
                     help="cut a weeding frame this many mm around the design. "
                          "It adds to the size set by --fit-width")
+    ap.add_argument("--frame-line", action="store_true",
+                    help="also cut a line through the middle of the weeding "
+                         "frame, leaving out the design")
     ap.add_argument("--check", action="store_true",
                     help="only check that finished HPGL fits the cutting "
                          "width, write nothing")
@@ -230,6 +313,11 @@ def main() -> int:
         print("x --frame needs a distance above 0 mm.", file=sys.stderr)
         return 2
 
+    if args.frame_line and args.frame is None:
+        print("x --frame-line needs a weeding frame, set one with --frame.",
+              file=sys.stderr)
+        return 2
+
     with open(args.infile) as fh:
         text = fh.read()
 
@@ -260,7 +348,10 @@ def main() -> int:
     if args.frame:
         margin = round(args.frame * upm)
         out, st = transform(text, args.rotate, args.mirror, factor, margin)
-        out = add_frame(out, st["x_max"], st["y_max"])
+        line = ""
+        if args.frame_line:
+            line = weeding_line(out, st["x_max"], st["y_max"], upm)
+        out = add_frame(out, st["x_max"], st["y_max"], line)
         print(f"-> Weeding frame {args.frame:g} mm around the design, "
               "included in the size below", file=sys.stderr)
 

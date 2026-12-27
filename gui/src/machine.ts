@@ -7,14 +7,17 @@ const ROLLER_SPACING = 96;
 const RAIL_Y = 41;
 const SCALE_Y = 76;
 
-/** `left` and `right` are the ends of the carriage travel in px, `scale` is px per mm. */
+/**
+ * `left` and `right` are the ends of the carriage travel in px, `scale` is px
+ * per mm. Returns the carriage, which is drawn at x = 0.
+ */
 export function drawMachine(
   svg: SVGSVGElement,
   name: string,
   left: number,
   right: number,
   scale: number,
-): void {
+): SVGElement {
   const machine = add(svg, "g", { class: "machine", "aria-hidden": "true" });
   const width = right - left;
   const body = { x: left - END_WIDTH, y: 1, width: width + 2 * END_WIDTH, height: MACHINE_HEIGHT - 2 };
@@ -33,9 +36,11 @@ export function drawMachine(
   drawGrille(machine, left + 6, Math.min(left + 112, right - 160));
   drawTrack(machine, left, right);
   drawScale(machine, left, right, scale);
-  drawCarriage(machine, right);
   drawLeftEnd(machine, left - END_WIDTH, left - 10);
   drawRightEnd(machine, right + 10, right + END_WIDTH);
+  const carriage = add(machine, "g", {});
+  drawCarriage(carriage, 0);
+  return carriage;
 }
 
 function drawGrille(machine: Element, from: number, to: number): void {
@@ -81,7 +86,6 @@ function drawScale(machine: Element, left: number, right: number, scale: number)
   }
 }
 
-/** The blade tip stands exactly above the origin. */
 function drawCarriage(machine: Element, x: number): void {
   add(machine, "rect", { x: x - 17, y: 25, width: 34, height: 44, rx: 5, class: "carriage" });
   add(machine, "rect", { x: x - 16, y: 26, width: 32, height: 42, rx: 4, class: "carriage-edge" });

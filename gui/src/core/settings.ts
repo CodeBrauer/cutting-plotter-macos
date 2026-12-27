@@ -17,6 +17,10 @@ export interface JobSettings {
   precut: boolean;
   /** null cuts no weeding frame. */
   frameMm: number | null;
+  /** Halves the weeding frame. Only has an effect with a frame. */
+  frameLine: boolean;
+  /** Cuts overlapping shapes as one. */
+  mergeShapes: boolean;
   materialWidthMm: number;
 }
 
@@ -32,6 +36,8 @@ export function defaultSettings(rotation: Rotation, materialWidthMm: number): Jo
     speed: null,
     precut: true,
     frameMm: null,
+    frameLine: false,
+    mergeShapes: false,
     materialWidthMm,
   };
 }
@@ -68,6 +74,10 @@ export function buildOptions(settings: JobSettings, outputPath: string): string[
   if (settings.mirror) options.push("-m");
   if (settings.speed !== null) options.push("-v", positive("Speed", settings.speed));
   if (!settings.precut) options.push("-P");
-  if (settings.frameMm !== null) options.push("-f", positive("Weeding frame", settings.frameMm));
+  if (settings.mergeShapes) options.push("-u");
+  if (settings.frameMm !== null) {
+    options.push("-f", positive("Weeding frame", settings.frameMm));
+    if (settings.frameLine) options.push("-x");
+  }
   return options;
 }

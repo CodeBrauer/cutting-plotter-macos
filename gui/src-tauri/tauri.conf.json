@@ -24,6 +24,7 @@
     "resources": {
       "../../plot": "plot",
       "../../lib/hpgl_align.py": "lib/hpgl_align.py",
+      "../../lib/merge_shapes.py": "lib/merge_shapes.py",
       "../../lib/hpgl_preview.py": "lib/hpgl_preview.py",
       "../../devices/vevor-sk720l/profile.env": "devices/vevor-sk720l/profile.env",
       "../../devices/vevor-sk720l/device.toml": "devices/vevor-sk720l/device.toml"

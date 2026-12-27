@@ -153,12 +153,18 @@ describe("options for ./plot", () => {
         speed: 30,
         precut: false,
         frameMm: 5,
+        frameLine: true,
+        mergeShapes: true,
         materialWidthMm: 305,
       }),
     ).toEqual([
       "-O", "-o", "job.hpgl", "-W", "305", "-r", "270",
-      "-w", "600", "-s", "0", "-m", "-v", "30", "-P", "-f", "5",
+      "-w", "600", "-s", "0", "-m", "-v", "30", "-P", "-u", "-f", "5", "-x",
     ]);
+  });
+
+  it("ignores the line without a frame, which plot would refuse", () => {
+    expect(build({ frameLine: true })).not.toContain("-x");
   });
 
   it("passes the source DPI on", () => {

@@ -3,8 +3,9 @@ import { jobSize, parseHpgl, type Segment } from "./core/hpgl";
 import { parseProfile, ROTATIONS, type MachineProfile } from "./core/profile";
 import { buildOptions, PLOT_EXIT, type JobSettings, type SizeSetting } from "./core/settings";
 import { findUnsupported, hasPhysicalSize } from "./core/svg";
-import { drawPreview, formatMm, type Zoom } from "./preview";
 import { initInfoBubbles } from "./info";
+import { initPlayer } from "./player";
+import { drawPreview, formatMm, type ShowMoment, type Zoom } from "./preview";
 import { initSending } from "./send";
 
 const REBUILD_DELAY_MS = 250;
@@ -28,6 +29,13 @@ let segments: Segment[] = [];
 let sendable: string | null = null;
 let jobChanged = () => {};
 let zoom: Zoom = "roll";
+let showMoment: ShowMoment = () => {};
+const player = initPlayer(() => showMoment(player.current()));
+
+function setSegments(next: Segment[]): void {
+  segments = next;
+  player.load(next);
+}
 
 const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
 const choice = (name: string) => new FormData(form).get(name);
@@ -52,6 +60,8 @@ function readSettings(): JobSettings {
     speed: field("speed-on").checked ? field("speed").valueAsNumber : null,
     precut: field("precut").checked,
     frameMm: field("frame-on").checked ? field("frame").valueAsNumber : null,
+    frameLine: field("frame-line").checked,
+    mergeShapes: field("merge").checked,
     materialWidthMm: field("material").valueAsNumber,
   };
 }
@@ -91,6 +101,7 @@ function syncFields(): void {
   field("width").disabled = size !== "fit-width";
   field("dpi").disabled = size !== "source-dpi";
   field("frame").disabled = !field("frame-on").checked;
+  field("frame-line").disabled = !field("frame-on").checked;
   field("speed").disabled = !field("speed-on").checked;
 }
 
@@ -107,7 +118,10 @@ function show(status: string, notices: Notice[] = []): void {
 }
 
 function redraw(): void {
-  if (profile) drawPreview(preview, segments, profile, usableWidth(), zoom);
+  if (profile) {
+    showMoment = drawPreview(preview, segments, profile, usableWidth(), zoom);
+    showMoment(player.current());
+  }
   element<HTMLElement>("empty").hidden = design !== null;
   element<HTMLElement>("remove").hidden = design === null;
 }
@@ -124,7 +138,7 @@ function designNotices(settings: JobSettings): Notice[] {
 }
 
 function fail(text: string, notices: Notice[] = []): void {
-  segments = [];
+  setSegments([]);
   setSendable(null);
   show("No job", [{ level: "error", text }, ...notices]);
 }
@@ -145,7 +159,7 @@ function showResult(result: backend.BuildResult, notices: Notice[], upToDate: bo
     return;
   }
 
-  segments = parseHpgl(result.hpgl);
+  setSegments(parseHpgl(result.hpgl));
   const { widthMm, lengthMm } = jobSize(segments, profile.unitsPerMm);
   const size = `${formatMm(widthMm)} across, ${formatMm(lengthMm)} along`;
   if (result.exitCode === PLOT_EXIT.tooWide) {
@@ -206,7 +220,7 @@ function scheduleBuild(): void {
 function removeDesign(): void {
   revision += 1;
   design = null;
-  segments = [];
+  setSegments([]);
   setSendable(null);
   element<HTMLElement>("file-name").textContent = "No design loaded";
   show("");
@@ -215,6 +229,8 @@ function removeDesign(): void {
 
 async function openDesign(path: string): Promise<void> {
   revision += 1;
+  // The build below already uses the latest settings.
+  clearTimeout(timer);
   setSendable(null);
   element<HTMLElement>("file-name").textContent = path.split("/").at(-1) ?? path;
   try {

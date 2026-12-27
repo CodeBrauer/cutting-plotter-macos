@@ -302,6 +302,8 @@ To fix it at the source, export with a preset that writes physical units
 | `-s TOL` | Path simplification tolerance, default `0.05mm`. `-s 0` keeps every point |
 | `-v N` | Cutting speed, sent as `VS`. The unit is machine specific — compare against your panel |
 | `-f MM` | Cut a weeding frame this far around the design. It comes on top of the `-w` size and counts towards the cutting width |
+| `-x` | With `-f`: also cut a line through the middle of the frame, along its longer side, so the excess vinyl comes off in two halves. It leaves out the design |
+| `-u` | Unite overlapping shapes into the outline you see — see below |
 | `-W MM` | Width of the loaded material. Refuses jobs wider than that instead of only checking the machine's cutting width |
 | `-a` | Area test: trace the outline of the job with the blade up, cut nothing |
 | `-P` | Skip the blade-alignment cut at the origin |
@@ -314,6 +316,21 @@ To fix it at the source, export with a preset that writes physical units
 
 Options combine, so `./plot -n -m -r 180 design.svg` previews a mirrored,
 half-turned job without sending it.
+
+### Overlapping shapes
+
+A design tool shows overlapping shapes of one colour as a single surface. The
+plotter cuts every outline, right through that surface. Script fonts and logos
+built from several parts are the usual victims. Either add the shapes in your
+design tool, or let `-u` do it:
+
+- Overlapping shapes become one outline. Holes stay.
+- A shape lying completely on one of another colour stays, like a white dot on a
+  red star. One of the same colour is invisible in the design and disappears.
+- Open lines and shapes without a fill keep being cut as they are, unless a
+  shape overlaps another one.
+
+Text still has to be converted to curves first.
 
 ### Check the orientation before cutting
 
@@ -330,8 +347,8 @@ If the result is upside down for your seating position, `-r 270` turns it
 around; the design's own orientation is unaffected.
 
 **Input handling:** anything ending in `.hpgl` is sent **unchanged** — no
-rotation, no alignment, no width check. That keeps hand-written test files
-meaningful. Everything else goes through vpype and `hpgl_align.py`.
+rotation, no alignment. Only the width is checked. That keeps hand-written test
+files meaningful. Everything else goes through vpype and `hpgl_align.py`.
 
 `-r` rotates but never mirrors, so a design cannot come out backwards by
 accident. Mirroring only ever happens when you ask for it with `-m`.

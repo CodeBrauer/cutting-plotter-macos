@@ -11,6 +11,8 @@
 #   ./plot -s 0 design.svg      keep every point (default simplifies to 0.05mm)
 #   ./plot -v 30 design.svg     set cutting speed via VS
 #   ./plot -f 5 design.svg      cut a weeding frame 5 mm around the design
+#   ./plot -f 5 -x design.svg   and a line through the middle of that frame
+#   ./plot -u design.svg        unite overlapping shapes into one outline
 #   ./plot -W 300 design.svg    refuse jobs wider than the 300 mm material
 #   ./plot -a design.svg        area test: trace the outline with the blade up
 #   ./plot -P design.svg        skip the blade-alignment cut at the origin
@@ -27,6 +29,8 @@ ALLOW_OVERWIDTH=""
 EXIT_OVERWIDTH=3   # same value as in lib/hpgl_align.py
 ALIGN_STATUS=0
 FRAME=""
+FRAME_LINE=""
+MERGE=0
 MATERIAL=""
 AREA_TEST=0
 MIRROR=""
@@ -48,7 +52,7 @@ export PATH="$HOME/.local/bin:$PATH"
 
 usage() { sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
-while getopts ":nmpPOao:f:W:r:w:D:s:v:d:q:h" opt; do
+while getopts ":nmpPOauxo:f:W:r:w:D:s:v:d:q:h" opt; do
   case "$opt" in
     n) DRYRUN=1 ;;
     o) OUTFILE="$OPTARG"
@@ -56,6 +60,8 @@ while getopts ":nmpPOao:f:W:r:w:D:s:v:d:q:h" opt; do
        [ -n "$OUTFILE" ] || { echo "Error: -o needs a file name." >&2; exit 1; } ;;
     O) ALLOW_OVERWIDTH="--allow-overwidth" ;;
     f) FRAME="--frame $OPTARG" ;;
+    x) FRAME_LINE="--frame-line" ;;
+    u) MERGE=1 ;;
     W) MATERIAL="--material-width $OPTARG" ;;
     a) AREA_TEST=1 ;;
     p) PREVIEW=1 ;;
@@ -138,9 +144,16 @@ else
     *) SIMPLIFY_STEP="linesimplify --tolerance $SIMPLIFY" ;;
   esac
 
+  READ=(read "$IN")
+  if [ "$MERGE" -eq 1 ]; then
+    READ=(script "$DIR/lib/merge_shapes.py")
+    echo "-> Uniting overlapping shapes."
+  fi
+
+  # No bytecode cache: lib/ may be inside a signed app bundle.
   # shellcheck disable=SC2086
-  vpype -c "$CONFIG" \
-    read "$IN" \
+  PLOT_INPUT="$IN" PYTHONDONTWRITEBYTECODE=1 vpype -c "$CONFIG" \
+    "${READ[@]}" \
     linemerge --tolerance 0.1mm \
     $SIMPLIFY_STEP \
     linesort \
@@ -154,7 +167,7 @@ else
 
   # Rotate the axes, align to the origin, verify the cutting width.
   "$ALIGN" "$RAW" -r "$ROTATE" $MIRROR $FITWIDTH $SRCDPI $VELOCITY $NOPRECUT \
-    $FRAME $ALLOW_OVERWIDTH $MATERIAL \
+    $FRAME $FRAME_LINE $ALLOW_OVERWIDTH $MATERIAL \
     --units-per-mm "$UNITS_PER_MM" \
     --max-crossfeed "$MAX_CROSSFEED_UNITS" \
     -o "$HPGL" || ALIGN_STATUS=$?

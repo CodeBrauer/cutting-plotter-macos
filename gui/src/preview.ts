@@ -5,6 +5,7 @@
 import { jobSize, type Segment } from "./core/hpgl";
 import { toMaterial } from "./core/material";
 import type { MachineProfile } from "./core/profile";
+import type { Moment } from "./core/simulate";
 import { drawMachine, MACHINE_HEIGHT } from "./machine";
 import { add } from "./svg-element";
 
@@ -28,6 +29,9 @@ function cutPath(segments: Segment[], unitsPerMm: number): string {
     .join("");
 }
 
+/** Shows a moment of the simulation, or the whole job for null. */
+export type ShowMoment = (moment: Moment | null) => void;
+
 export const formatMm = (mm: number) => `${mm.toFixed(1)} mm`;
 
 export function drawPreview(
@@ -36,10 +40,10 @@ export function drawPreview(
   profile: MachineProfile,
   materialWidthMm: number,
   zoom: Zoom,
-): void {
+): ShowMoment {
   const { clientWidth: width, clientHeight: height } = svg;
   svg.replaceChildren();
-  if (width === 0 || height === 0) return;
+  if (width === 0 || height === 0) return () => {};
   svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
 
   const job = jobSize(segments, profile.unitsPerMm);
@@ -76,13 +80,14 @@ export function drawPreview(
     add(svg, "line", { x1: edge, x2: originX, y1: y(mm), y2: y(mm), class: "grid" });
   }
 
+  const cuts = add(svg, "g", {});
   if (hasJob) {
     const left = x(job.widthMm);
     const top = y(job.lengthMm);
     if (tooWide) {
       add(svg, "rect", { x: left, y: 0, width: edge - left, height: originY, class: "overhang" });
     }
-    add(svg, "rect", {
+    add(cuts, "rect", {
       x: left, y: top, width: originX - left, height: originY - top, class: "bounds",
     });
 
@@ -90,17 +95,52 @@ export function drawPreview(
       d: cutPath(segments, profile.unitsPerMm),
       transform: `translate(${originX} ${originY}) scale(${scale})`,
     };
-    if (tooWide) add(svg, "path", { ...path, class: "cut outside" });
-    const clipped = add(svg, "g", { "clip-path": "url(#inside)" });
+    if (tooWide) add(cuts, "path", { ...path, class: "cut outside" });
+    const clipped = add(cuts, "g", { "clip-path": "url(#inside)" });
     add(clipped, "path", { ...path, class: "cut" });
 
     drawDimensions(svg, { left, right: originX, top, bottom: originY }, job, tooWide);
   }
 
+  const done = add(svg, "path", {
+    transform: `translate(${originX} ${originY}) scale(${scale})`,
+    class: "cut done",
+  });
+  const guide = add(svg, "path", { class: "guide" });
+
   // Last, so the material comes out from underneath.
-  drawMachine(svg, profile.deviceName, x(profile.cuttingWidthMm), originX, scale);
+  const leftEnd = x(profile.cuttingWidthMm);
+  const carriage = drawMachine(svg, profile.deviceName, leftEnd, originX, scale);
   add(svg, "circle", { cx: originX, cy: originY, r: 4, class: "origin" });
   add(svg, "text", { x: originX + 10, y: originY + 17, class: "label" }, "Origin");
+  const blade = add(svg, "circle", { r: 5, class: "blade-position" });
+
+  let finished = -1;
+  let finishedPath = "";
+  return (moment) => {
+    cuts.classList.toggle("pending", moment !== null);
+    for (const e of [done, guide, blade]) e.toggleAttribute("hidden", moment === null);
+    if (!moment) {
+      carriage.setAttribute("transform", `translate(${originX} 0)`);
+      return;
+    }
+
+    if (moment.finished !== finished) {
+      finished = moment.finished;
+      finishedPath = cutPath(segments.slice(0, finished), profile.unitsPerMm);
+    }
+    const partial = moment.partial ? cutPath([moment.partial], profile.unitsPerMm) : "";
+    done.setAttribute("d", finishedPath + partial);
+
+    const at = toMaterial(moment.position, profile.unitsPerMm);
+    const [bladeX, bladeY] = [originX + at.x * scale, originY + at.y * scale];
+    // The real carriage cannot leave the machine, a job that is too wide would.
+    carriage.setAttribute("transform", `translate(${Math.max(bladeX, leftEnd)} 0)`);
+    guide.setAttribute("d", `M${bladeX},${MACHINE_HEIGHT}V${bladeY}`);
+    blade.setAttribute("cx", String(bladeX));
+    blade.setAttribute("cy", String(bladeY));
+    blade.classList.toggle("down", moment.penDown);
+  };
 }
 
 interface Box {

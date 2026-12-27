@@ -85,6 +85,14 @@
           <button type="button" class="info" aria-label="About the weeding frame" data-info="Cuts a rectangle around the design at this distance, as the last step. It lets you peel off the excess vinyl in one piece.">i</button>
           <span class="number"><input type="number" name="frame" value="5" min="0.1" step="any" aria-label="Frame distance in mm" /> mm</span>
         </div>
+        <div class="row sub">
+          <label class="check"><input type="checkbox" name="frame-line" /> Line through it</label>
+          <button type="button" class="info" aria-label="About the line through the frame" data-info="Also cuts a line through the middle of the frame, along its longer side. The excess vinyl then comes off in two halves, which helps with text. The line stops at the design and never cuts into it.">i</button>
+        </div>
+        <div class="row">
+          <label class="check"><input type="checkbox" name="merge" /> Unite shapes</label>
+          <button type="button" class="info" aria-label="About uniting shapes" data-info="Cuts overlapping shapes as one outline. Use it for script fonts and logos built from several parts, where the plotter would otherwise cut through the middle. Holes stay, and so do shapes lying on one of another colour.">i</button>
+        </div>
         <div class="row">
           <label class="check"><input type="checkbox" name="precut" checked /> Align blade first</label>
           <button type="button" class="info" aria-label="About aligning the blade" data-info="Makes a tiny cut at the origin first, which turns the drag knife into the cutting direction. Without it the first corner can come out rough.">i</button>
@@ -113,6 +121,18 @@
       <div class="canvas">
         <svg id="preview" role="img" aria-label="The job on the material, seen from above"></svg>
         <p id="empty" class="empty">Drop an SVG here or open one to see it on the material.</p>
+      </div>
+      <div class="player" title="A time lapse, not the real cutting speed">
+        <button type="button" id="play" class="play" aria-label="Simulate cutting" disabled>
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path class="icon-play" d="M5,3l8,5l-8,5z" />
+            <path class="icon-pause" d="M4.5,3h2.5v10h-2.5zM9,3h2.5v10h-2.5z" />
+          </svg>
+        </button>
+        <div class="slider">
+          <input type="range" id="progress" min="0" max="1" step="0.001" value="1" aria-label="Progress of the simulation" disabled />
+        </div>
+        <span id="progress-label" class="progress-label"></span>
       </div>
       <footer>
         <div class="report" aria-live="polite">
