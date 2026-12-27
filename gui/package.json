@@ -1,0 +1,16 @@
+{
+  "name": "cutting-plotter-gui",
+  "version": "0.2.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

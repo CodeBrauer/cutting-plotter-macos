@@ -111,6 +111,16 @@ built with vpype 1.15.0; another version may order or round paths differently.
 If a change is meant to alter the output, check it with `./plot -n -p` first, then
 rebuild the affected fixture with `./plot -o`.
 
+The GUI core in `gui/src/core/` is plain TypeScript, tested against the same
+fixtures. Node and pnpm versions are pinned in `mise.toml`:
+
+```bash
+cd gui
+pnpm install
+pnpm test
+pnpm typecheck
+```
+
 ## Code style
 
 Shell scripts must work with **bash 3.2**, the version macOS ships. No `mapfile`,

@@ -1,0 +1,70 @@
+/** Job settings and their translation into options for ./plot. */
+import type { Rotation } from "./profile";
+
+export type SizeSetting =
+  | { mode: "as-exported" }
+  | { mode: "source-dpi"; dpi: number }
+  | { mode: "fit-width"; widthMm: number };
+
+export interface JobSettings {
+  rotation: Rotation;
+  mirror: boolean;
+  size: SizeSetting;
+  /** 0 keeps every point. */
+  simplifyMm: number;
+  /** null leaves the speed to the machine's panel. */
+  speed: number | null;
+  precut: boolean;
+  /** null cuts no weeding frame. */
+  frameMm: number | null;
+}
+
+/** Exit codes of `./plot -O -o`. Anything else is an error. */
+export const PLOT_EXIT = { fits: 0, tooWide: 3 } as const;
+
+export function defaultSettings(rotation: Rotation): JobSettings {
+  return {
+    rotation,
+    mirror: false,
+    size: { mode: "as-exported" },
+    simplifyMm: 0.05,
+    speed: null,
+    precut: true,
+    frameMm: null,
+  };
+}
+
+function positive(label: string, value: number): string {
+  if (!Number.isFinite(value) || value <= 0) {
+    throw new RangeError(`${label} must be greater than 0`);
+  }
+  return String(value);
+}
+
+function sizeOptions(size: SizeSetting): string[] {
+  switch (size.mode) {
+    case "as-exported":
+      return [];
+    case "source-dpi":
+      return ["-D", positive("Source DPI", size.dpi)];
+    case "fit-width":
+      return ["-w", positive("Width", size.widthMm)];
+  }
+}
+
+/** Options that build a job file. They always contain -o, so nothing is sent. */
+export function buildOptions(settings: JobSettings, outputPath: string): string[] {
+  if (!outputPath) throw new Error("An output path is required");
+  if (!Number.isFinite(settings.simplifyMm) || settings.simplifyMm < 0) {
+    throw new RangeError("Simplify tolerance must not be negative");
+  }
+
+  const options = ["-O", "-o", outputPath, "-r", String(settings.rotation)];
+  options.push(...sizeOptions(settings.size));
+  options.push("-s", settings.simplifyMm === 0 ? "0" : `${settings.simplifyMm}mm`);
+  if (settings.mirror) options.push("-m");
+  if (settings.speed !== null) options.push("-v", positive("Speed", settings.speed));
+  if (!settings.precut) options.push("-P");
+  if (settings.frameMm !== null) options.push("-f", positive("Weeding frame", settings.frameMm));
+  return options;
+}

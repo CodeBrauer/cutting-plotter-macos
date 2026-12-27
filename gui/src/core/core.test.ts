@@ -1,0 +1,175 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { jobSize, parseHpgl, type Point } from "./hpgl";
+import { toMaterial } from "./material";
+import { parseProfile } from "./profile";
+import { buildOptions, defaultSettings, type JobSettings } from "./settings";
+
+const REPO = resolve(import.meta.dirname, "../../..");
+const FIXTURES = join(REPO, "tests/fixtures");
+const UNITS_PER_MM = 40;
+
+const fixture = (name: string) => parseHpgl(readFileSync(join(FIXTURES, `${name}.hpgl`), "utf8"));
+
+/** Everything the blade cuts, without the alignment cut every job starts with. */
+function cutPaths(name: string): Point[][] {
+  return fixture(name)
+    .filter((s) => s.penDown)
+    .map((s) => s.points.map((p) => toMaterial(p, UNITS_PER_MM)))
+    .filter((points) => points.length > 2);
+}
+
+function corners(points: Point[]): string[] {
+  const minX = Math.min(...points.map((p) => p.x));
+  const minY = Math.min(...points.map((p) => p.y));
+  return [...new Set(points.map((p) => `${p.x - minX},${p.y - minY}`))].sort();
+}
+
+describe("orientation on the material", () => {
+  // The outline drawn in tests/mirror-test-f.svg, moved to 0,0.
+  const F: Point[] = [
+    [0, 0], [30, 0], [30, 8], [10, 8], [10, 20],
+    [25, 20], [25, 28], [10, 28], [10, 50], [0, 50],
+  ].map(([x, y]) => ({ x: x!, y: y! }));
+  const mirrored = F.map(({ x, y }) => ({ x: 30 - x, y }));
+  const halfTurn = F.map(({ x, y }) => ({ x: 30 - x, y: 50 - y }));
+
+  it("shows the F as designed at 270 degrees", () => {
+    expect(corners(cutPaths("f-rotate-270")[0]!)).toEqual(corners(F));
+  });
+
+  it("shows the F half-turned, not mirrored, at the default rotation", () => {
+    expect(corners(cutPaths("f-default")[0]!)).toEqual(corners(halfTurn));
+  });
+
+  it("shows a mirrored job mirrored", () => {
+    const upright = cutPaths("f-mirror")[0]!.map(({ x, y }) => ({ x: -x, y: -y }));
+    expect(corners(upright)).toEqual(corners(mirrored));
+  });
+
+  it("extends to the left of and away from the origin", () => {
+    expect(toMaterial({ x: 400, y: 800 }, UNITS_PER_MM)).toEqual({ x: -20, y: -10 });
+  });
+});
+
+describe("agreement with lib/hpgl_preview.py", () => {
+  let dir: string;
+  beforeAll(() => { dir = mkdtempSync(join(tmpdir(), "preview-")); });
+  afterAll(() => rmSync(dir, { recursive: true }));
+
+  const names = readdirSync(FIXTURES).map((f) => f.replace(/\.hpgl$/, ""));
+
+  it.each(names)("draws %s identically", (name) => {
+    const out = join(dir, `${name}.svg`);
+    execFileSync(join(REPO, "lib/hpgl_preview.py"), [join(FIXTURES, `${name}.hpgl`), "-o", out], {
+      stdio: "ignore",
+    });
+    const expected = [...readFileSync(out, "utf8").matchAll(/ d="([^"]+)"/g)].flatMap(([, d]) =>
+      [...d!.matchAll(/([-\d.]+),([-\d.]+)/g)].map(([, x, y]) => ({ x: Number(x), y: Number(y) })),
+    );
+    const actual = fixture(name)
+      .filter((s) => s.penDown)
+      .flatMap((s) => s.points.map((p) => toMaterial(p, UNITS_PER_MM)));
+
+    expect(actual.length).toBe(expected.length);
+    // The preview is cropped to the job, so both differ by a constant offset.
+    const dx = expected[0]!.x - actual[0]!.x;
+    const dy = expected[0]!.y - actual[0]!.y;
+    actual.forEach((p, i) => {
+      expect(p.x + dx).toBeCloseTo(expected[i]!.x, 1);
+      expect(p.y + dy).toBeCloseTo(expected[i]!.y, 1);
+    });
+  });
+});
+
+describe("job size", () => {
+  it.each([
+    ["calibration", 100, 50],
+    ["f-default", 30, 50],
+    ["f-rotate-0", 50, 30],
+    ["f-width-60mm", 60, 100],
+    ["f-source-300dpi", 9.6, 16],
+    ["f-frame-5mm", 40, 60],
+  ])("%s is %d x %d mm", (name, widthMm, lengthMm) => {
+    const size = jobSize(fixture(name), UNITS_PER_MM);
+    expect(size.widthMm).toBeCloseTo(widthMm, 1);
+    expect(size.lengthMm).toBeCloseTo(lengthMm, 1);
+  });
+
+  it("is zero without any moves", () => {
+    expect(jobSize(parseHpgl("IN;SP0;"), UNITS_PER_MM)).toEqual({ widthMm: 0, lengthMm: 0 });
+  });
+
+  it("rejects incomplete coordinates", () => {
+    expect(() => parseHpgl("PD1,2,3;")).toThrow("Odd number of coordinates");
+  });
+});
+
+describe("machine profile", () => {
+  const text = readFileSync(join(REPO, "devices/vevor-sk720l/profile.env"), "utf8");
+
+  it("reads the SK-720L profile", () => {
+    expect(parseProfile(text)).toEqual({
+      deviceName: "VEVOR SK-720L",
+      cupsQueue: "VEVOR_SK720L",
+      unitsPerMm: 40,
+      cuttingWidthMm: 630,
+      defaultRotate: 90,
+    });
+  });
+
+  it.each([
+    [/^UNITS_PER_MM=.*$/m, "", "no UNITS_PER_MM"],
+    [/^UNITS_PER_MM=.*$/m, "UNITS_PER_MM=abc", "invalid UNITS_PER_MM"],
+    [/^DEFAULT_ROTATE=.*$/m, "DEFAULT_ROTATE=45", "invalid DEFAULT_ROTATE"],
+  ])("rejects a broken profile (%s -> '%s')", (from, to, message) => {
+    expect(() => parseProfile(text.replace(from, to))).toThrow(message);
+  });
+});
+
+describe("options for ./plot", () => {
+  const base = defaultSettings(90);
+  const build = (changes: Partial<JobSettings>) => buildOptions({ ...base, ...changes }, "job.hpgl");
+
+  it("builds a file with the defaults", () => {
+    expect(build({})).toEqual(["-O", "-o", "job.hpgl", "-r", "90", "-s", "0.05mm"]);
+  });
+
+  it("passes every setting on", () => {
+    expect(
+      build({
+        rotation: 270,
+        mirror: true,
+        size: { mode: "fit-width", widthMm: 600 },
+        simplifyMm: 0,
+        speed: 30,
+        precut: false,
+        frameMm: 5,
+      }),
+    ).toEqual([
+      "-O", "-o", "job.hpgl", "-r", "270", "-w", "600", "-s", "0", "-m", "-v", "30", "-P", "-f", "5",
+    ]);
+  });
+
+  it("passes the source DPI on", () => {
+    expect(build({ size: { mode: "source-dpi", dpi: 300 } })).toContain("-D");
+  });
+
+  it("never builds options without an output file, which would send the job", () => {
+    expect(() => buildOptions(base, "")).toThrow("output path");
+  });
+
+  it.each<[string, Partial<JobSettings>]>([
+    ["width 0", { size: { mode: "fit-width", widthMm: 0 } }],
+    ["DPI NaN", { size: { mode: "source-dpi", dpi: Number.NaN } }],
+    ["negative speed", { speed: -1 }],
+    ["frame 0", { frameMm: 0 }],
+    ["infinite tolerance", { simplifyMm: Number.POSITIVE_INFINITY }],
+    ["negative tolerance", { simplifyMm: -0.1 }],
+  ])("rejects %s", (_, changes) => {
+    expect(() => build(changes)).toThrow(RangeError);
+  });
+});
