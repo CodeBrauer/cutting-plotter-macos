@@ -10,15 +10,21 @@
 #   ./plot -p design.svg        write preview.svg showing what lands on the vinyl
 #   ./plot -s 0 design.svg      keep every point (default simplifies to 0.05mm)
 #   ./plot -v 30 design.svg     set cutting speed via VS
+#   ./plot -f 5 design.svg      cut a weeding frame 5 mm around the design
 #   ./plot -P design.svg        skip the blade-alignment cut at the origin
 #   ./plot -m design.svg        mirrored, e.g. for heat transfer vinyl
 #   ./plot -d vevor-sk720l …    pick a machine from devices/
+#   ./plot -O -o job.hpgl …     write the job even if too wide, then exit 3
 #   ./plot ready.hpgl           send existing HPGL unchanged
 #
 set -euo pipefail
 
 DRYRUN=0
 OUTFILE=""
+ALLOW_OVERWIDTH=""
+EXIT_OVERWIDTH=3   # same value as in lib/hpgl_align.py
+ALIGN_STATUS=0
+FRAME=""
 MIRROR=""
 ROTATE=""
 FITWIDTH=""
@@ -38,12 +44,14 @@ export PATH="$HOME/.local/bin:$PATH"
 
 usage() { sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
-while getopts ":nmpPo:r:w:D:s:v:d:q:h" opt; do
+while getopts ":nmpPOo:f:r:w:D:s:v:d:q:h" opt; do
   case "$opt" in
     n) DRYRUN=1 ;;
     o) OUTFILE="$OPTARG"
        # An empty name must not fall through to sending the job.
        [ -n "$OUTFILE" ] || { echo "Error: -o needs a file name." >&2; exit 1; } ;;
+    O) ALLOW_OVERWIDTH="--allow-overwidth" ;;
+    f) FRAME="--frame $OPTARG" ;;
     p) PREVIEW=1 ;;
     P) NOPRECUT="--no-precut" ;;
     v) VELOCITY="--velocity $OPTARG" ;;
@@ -59,6 +67,13 @@ while getopts ":nmpPo:r:w:D:s:v:d:q:h" opt; do
   esac
 done
 shift $((OPTIND - 1))
+
+# A job that is too wide drives the carriage into the end stop, so it may be
+# written to a file for inspection but never sent.
+if [ -n "$ALLOW_OVERWIDTH" ] && [ -z "$OUTFILE" ]; then
+  echo "Error: -O only works together with -o." >&2
+  exit 1
+fi
 
 [ $# -eq 1 ] || { echo "Error: expected exactly one input file." >&2; usage 1; }
 IN="$1"
@@ -119,9 +134,14 @@ else
 
   # Rotate the axes, align to the origin, verify the cutting width.
   "$ALIGN" "$RAW" -r "$ROTATE" $MIRROR $FITWIDTH $SRCDPI $VELOCITY $NOPRECUT \
+    $FRAME $ALLOW_OVERWIDTH \
     --units-per-mm "$UNITS_PER_MM" \
     --max-crossfeed "$MAX_CROSSFEED_UNITS" \
-    -o "$HPGL"
+    -o "$HPGL" || ALIGN_STATUS=$?
+  case "$ALIGN_STATUS" in
+    0|"$EXIT_OVERWIDTH") ;;
+    *) exit "$ALIGN_STATUS" ;;
+  esac
 fi
 
 if [ "$PREVIEW" -eq 1 ]; then
@@ -149,10 +169,10 @@ if [ "$DRYRUN" -eq 1 ]; then
   echo
   fold -w 100 "$HPGL"
   echo
-  exit 0
+  exit "$ALIGN_STATUS"
 fi
 
-[ -n "$OUTFILE" ] && exit 0
+[ -n "$OUTFILE" ] && exit "$ALIGN_STATUS"
 
 # CUPS has two independent states: it can ACCEPT jobs while being DISABLED for
 # processing them. `lp` reports success in that case and the job simply sits in

@@ -13,6 +13,7 @@ computer, not in the material.
 from __future__ import annotations
 
 import argparse
+import math
 import re
 import sys
 
@@ -25,6 +26,12 @@ SVG_USER_UNIT_DPI = 96.0      # what an SVG without physical units implies
 # before the real job starts, so the first centimetre comes out clean. This is
 # the same header the vendor software emits.
 PRECUT = "PU0,0;PD1,1;PU0,0;"
+
+# Exit code for a job written despite exceeding the cutting width.
+EXIT_OVERWIDTH = 3
+
+# Commands that end a job. The weeding frame goes in front of them.
+TRAILER = re.compile(r"(?:PU;|SP0;|IN;|\s)*$")
 
 # A PU/PD command with its (possibly empty) coordinate list.
 CMD = re.compile(r"(PU|PD)([0-9,\s.-]*)", re.IGNORECASE)
@@ -51,7 +58,8 @@ def parse_points(body: str) -> list[tuple[float, float]]:
 
 
 def transform(text: str, deg: int, mirror: bool,
-              scale: float = 1.0) -> tuple[str, dict]:
+              scale: float = 1.0, margin: int = 0) -> tuple[str, dict]:
+    """Align to the origin, leaving `margin` units free on every side."""
     # First pass: collect every point so we know the rotation and the offset.
     points: list[tuple[float, float]] = []
     for _, body in CMD.findall(text):
@@ -79,7 +87,7 @@ def transform(text: str, deg: int, mirror: bool,
         ny = flip * ny
         if scale != 1.0:
             nx, ny = nx * scale, ny * scale
-        return round(nx - min_x), round(ny - min_y)
+        return round(nx - min_x) + margin, round(ny - min_y) + margin
 
     # Second pass: rewrite the commands in place.
     def repl(m: re.Match) -> str:
@@ -93,12 +101,19 @@ def transform(text: str, deg: int, mirror: bool,
 
     fixed = [fix(x, y) for x, y in points]
     stats = {
-        "x_max": max(p[0] for p in fixed),
-        "y_max": max(p[1] for p in fixed),
+        "x_max": max(p[0] for p in fixed) + margin,
+        "y_max": max(p[1] for p in fixed) + margin,
         "x_min": min(p[0] for p in fixed),
         "y_min": min(p[1] for p in fixed),
     }
     return out, stats
+
+
+def add_frame(text: str, x_max: int, y_max: int) -> str:
+    """Append a rectangle around the job. Cut last, so the vinyl stays put."""
+    frame = f"PU0,0;PD{x_max},0,{x_max},{y_max},0,{y_max},0,0;"
+    end = TRAILER.search(text).start()
+    return text[:end] + frame + text[end:]
 
 
 def main() -> int:
@@ -118,6 +133,13 @@ def main() -> int:
     ap.add_argument("-w", "--fit-width", type=float, metavar="MM",
                     help="scale proportionally so the design measures this many "
                          "mm across the roll")
+    ap.add_argument("-f", "--frame", type=float, metavar="MM",
+                    help="cut a weeding frame this many mm around the design. "
+                         "It adds to the size set by --fit-width")
+    ap.add_argument("--allow-overwidth", action="store_true",
+                    help="write the output even if it exceeds the cutting "
+                         f"width, and exit with {EXIT_OVERWIDTH}. For "
+                         "previews only, never send such a file")
     ap.add_argument("--no-precut", action="store_true",
                     help="skip the blade-alignment cut at the origin")
     ap.add_argument("-v", "--velocity", type=float, metavar="N",
@@ -135,10 +157,15 @@ def main() -> int:
               "set the scale.", file=sys.stderr)
         return 2
 
+    if args.frame is not None and not 0 < args.frame < math.inf:
+        print("x --frame needs a distance above 0 mm.", file=sys.stderr)
+        return 2
+
     with open(args.infile) as fh:
         text = fh.read()
 
     upm = args.units_per_mm
+    factor = 1.0
     out, st = transform(text, args.rotate, args.mirror)
 
     # An SVG without physical units is read as 96 dpi. If it was authored at a
@@ -160,6 +187,14 @@ def main() -> int:
         print(f"-> Scaled to {factor * 100:.1f}% of the exported size",
               file=sys.stderr)
 
+    margin = 0
+    if args.frame:
+        margin = round(args.frame * upm)
+        out, st = transform(text, args.rotate, args.mirror, factor, margin)
+        out = add_frame(out, st["x_max"], st["y_max"])
+        print(f"-> Weeding frame {args.frame:g} mm around the design, "
+              "included in the size below", file=sys.stderr)
+
     width_mm = st["y_max"] / upm    # across the roll = Y
     length_mm = st["x_max"] / upm   # along the roll  = X
     print(f"-> Crossfeed (Y): {width_mm:.1f} mm   Feed (X): {length_mm:.1f} mm",
@@ -170,9 +205,11 @@ def main() -> int:
               "please report it.", file=sys.stderr)
         return 2
 
-    if st["y_max"] > args.max_crossfeed:
+    overwidth = st["y_max"] > args.max_crossfeed
+    if overwidth:
         max_mm = args.max_crossfeed / upm
-        print(f"x ABORTED: {width_mm:.1f} mm across the roll exceeds the cutting "
+        label = "TOO WIDE" if args.allow_overwidth else "ABORTED"
+        print(f"x {label}: {width_mm:.1f} mm across the roll exceeds the cutting "
               f"width of {max_mm:.0f} mm.", file=sys.stderr)
         # Only suggest rotating when rotating can actually help, i.e. when the
         # other dimension would fit. Suggesting it regardless sends people
@@ -182,15 +219,19 @@ def main() -> int:
             print(f"  Turning it would fit: the other dimension is "
                   f"{length_mm:.1f} mm. Try -r {other}.", file=sys.stderr)
         else:
-            fits = max_mm / width_mm * 100
+            # The frame keeps its distance when the design is scaled.
+            frame_mm = 2 * margin / upm
+            fit_mm = max_mm - frame_mm
+            fits = fit_mm / (width_mm - frame_mm) * 100
             print(f"  Rotating would put {length_mm:.1f} mm across the roll "
                   f"instead, which is too wide as well.\n"
                   f"  Scale it down to at most {fits:.0f}% "
-                  f"(-w {max_mm:.0f}), or resize it in your design tool.\n"
+                  f"(-w {fit_mm:.0f}), or resize it in your design tool.\n"
                   f"  Note the feed direction is not limited -- only the "
                   f"{max_mm:.0f} mm of carriage travel is.",
                   file=sys.stderr)
-        return 1
+        if not args.allow_overwidth:
+            return 1
 
     extra = ""
     if not args.no_precut:
@@ -214,7 +255,7 @@ def main() -> int:
             fh.write(out)
     else:
         sys.stdout.write(out)
-    return 0
+    return EXIT_OVERWIDTH if overwidth else 0
 
 
 if __name__ == "__main__":

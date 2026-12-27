@@ -295,10 +295,12 @@ To fix it at the source, export with a preset that writes physical units
 |---|---|
 | `-n` | Dry run. Convert, print the dimensions and the HPGL, send nothing |
 | `-o FILE` | Write the finished HPGL to `FILE`, send nothing |
+| `-O` | With `-o`: write the file even if the job is too wide, and exit with 3. For previews only — do not send that file |
 | `-m` | Mirror the output — for heat transfer and iron-on vinyl, which is applied face down |
 | `-p` | Also write `<name>-preview.svg` showing what will end up on the vinyl |
 | `-s TOL` | Path simplification tolerance, default `0.05mm`. `-s 0` keeps every point |
 | `-v N` | Cutting speed, sent as `VS`. The unit is machine specific — compare against your panel |
+| `-f MM` | Cut a weeding frame this far around the design. It comes on top of the `-w` size and counts towards the cutting width |
 | `-P` | Skip the blade-alignment cut at the origin |
 | `-r 0\|90\|180\|270` | Rotation, in the SVG sense. Defaults to the machine profile's `DEFAULT_ROTATE` |
 | `-w MM` | Scale proportionally to this width across the roll |
