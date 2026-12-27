@@ -19,7 +19,7 @@
         <button type="button" id="remove" class="remove" title="Remove design (⌫)" aria-label="Remove design" hidden>×</button>
       </header>
 
-      <fieldset>
+      <fieldset class="material-module">
         <legend>Material</legend>
         <!-- The values are widths across the roll in mm. Sheets also have a length. -->
         <select id="material-preset" class="preset" aria-label="Material preset">
@@ -103,6 +103,16 @@
       <fieldset>
         <legend>Cutting</legend>
         <div class="row">
+          <label class="check"><input type="checkbox" name="merge" /> Unite shapes</label>
+          <button type="button" class="info" aria-label="About uniting shapes" data-info="Cuts overlapping shapes as one outline. Use it for script fonts and logos built from several parts, where the plotter would otherwise cut through the middle. Holes stay, and so do shapes lying on one of another colour.">i</button>
+        </div>
+        <div class="row">
+          <label class="check"><input type="checkbox" name="simplify-on" checked /> Simplify curves</label>
+          <button type="button" class="info" aria-label="About simplifying curves" data-info="Removes points closer than this to the ideal line. 0.05 mm is invisible and keeps jobs small enough to transfer reliably. Off keeps every point.">i</button>
+          <span class="number"><input type="number" name="simplify" value="0.05" min="0.01" step="any" aria-label="Tolerance in mm" /> mm</span>
+        </div>
+        <hr />
+        <div class="row">
           <label class="check"><input type="checkbox" name="frame-on" /> Weeding frame</label>
           <button type="button" class="info" aria-label="About the weeding frame" data-info="Cuts a rectangle around the design at this distance, as the last step. It lets you peel off the excess vinyl in one piece.">i</button>
           <span class="number"><input type="number" name="frame" value="5" min="0.1" step="any" aria-label="Frame distance in mm" /> mm</span>
@@ -122,10 +132,7 @@
             <button type="button" id="add-line">Add line</button>
           </div>
         </div>
-        <div class="row">
-          <label class="check"><input type="checkbox" name="merge" /> Unite shapes</label>
-          <button type="button" class="info" aria-label="About uniting shapes" data-info="Cuts overlapping shapes as one outline. Use it for script fonts and logos built from several parts, where the plotter would otherwise cut through the middle. Holes stay, and so do shapes lying on one of another colour.">i</button>
-        </div>
+        <hr />
         <div class="row">
           <label class="check"><input type="checkbox" name="precut" checked /> Align blade first</label>
           <button type="button" class="info" aria-label="About aligning the blade" data-info="Makes a tiny cut at the origin first, which turns the drag knife into the cutting direction. Without it the first corner can come out rough.">i</button>
@@ -134,11 +141,6 @@
           <label class="check"><input type="checkbox" name="speed-on" /> Set speed</label>
           <button type="button" class="info" aria-label="About the speed" data-info="Sends a cutting speed to the plotter. Off uses the speed set on its panel. The unit is not documented for this machine, so compare it with the panel first.">i</button>
           <span class="number"><input type="number" name="speed" value="100" min="1" step="1" aria-label="Speed" /> VS</span>
-        </div>
-        <div class="row">
-          <label for="simplify">Simplify curves</label>
-          <button type="button" class="info" aria-label="About simplifying curves" data-info="Removes points closer than this to the ideal line. 0.05 mm is invisible and keeps jobs small enough to transfer reliably. 0 keeps every point.">i</button>
-          <span class="number"><input type="number" id="simplify" name="simplify" value="0.05" min="0" step="0.01" /> mm</span>
         </div>
       </fieldset>
     </form>

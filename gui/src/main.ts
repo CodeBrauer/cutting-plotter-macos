@@ -73,7 +73,7 @@ function readSettings(): JobSettings {
     turn: readTurn(),
     mirror: field("mirror").checked,
     size: readSize(),
-    simplifyMm: field("simplify").valueAsNumber,
+    simplifyMm: field("simplify-on").checked ? field("simplify").valueAsNumber : 0,
     speed: field("speed-on").checked ? field("speed").valueAsNumber : null,
     precut: field("precut").checked,
     frameMm: field("frame-on").checked ? field("frame").valueAsNumber : null,
@@ -134,6 +134,7 @@ function syncFields(): void {
   const size = choice("size");
   field("width").disabled = size !== "fit-width";
   field("dpi").disabled = size !== "source-dpi";
+  field("simplify").disabled = !field("simplify-on").checked;
   field("frame").disabled = !field("frame-on").checked;
   field("lines-on").disabled = !field("frame-on").checked;
   const lines = readFrameLines();
