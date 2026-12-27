@@ -5,24 +5,14 @@
 import { jobSize, type Segment } from "./core/hpgl";
 import { toMaterial } from "./core/material";
 import type { MachineProfile } from "./core/profile";
+import { drawMachine, MACHINE_HEIGHT } from "./machine";
+import { add } from "./svg-element";
 
 export type Zoom = "roll" | "job";
 
-const SVG_NS = "http://www.w3.org/2000/svg";
 const GRID_MM = 100;
-const MACHINE_HEIGHT = 26;
 /** Space in px around the job for the machine and the dimensions. */
-const MARGIN = { top: MACHINE_HEIGHT + 24, side: 72, bottom: 56 };
-
-type Attributes = Record<string, string | number>;
-
-function add(parent: Element, name: string, attributes: Attributes, text?: string): SVGElement {
-  const element = document.createElementNS(SVG_NS, name);
-  for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, String(value));
-  if (text !== undefined) element.textContent = text;
-  parent.append(element);
-  return element;
-}
+const MARGIN = { top: MACHINE_HEIGHT + 24, side: 84, bottom: 56 };
 
 function cutPath(segments: Segment[], unitsPerMm: number): string {
   return segments
@@ -108,18 +98,9 @@ export function drawPreview(
   }
 
   // Last, so the material comes out from underneath.
-  drawMachine(svg, x(profile.cuttingWidthMm), originX);
+  drawMachine(svg, profile.deviceName, x(profile.cuttingWidthMm), originX, scale);
   add(svg, "circle", { cx: originX, cy: originY, r: 4, class: "origin" });
-  add(svg, "text", { x: originX + 10, y: originY + 16, class: "label" }, "Origin");
-}
-
-function drawMachine(svg: SVGSVGElement, left: number, right: number): void {
-  const machine = add(svg, "g", { class: "machine" });
-  const end = { y: 0, width: 34, height: MACHINE_HEIGHT + 6, rx: 6, class: "end" };
-  add(machine, "rect", { x: left, y: 0, width: right - left, height: MACHINE_HEIGHT });
-  add(machine, "line", { x1: left, x2: right, y1: 17, y2: 17, class: "rail" });
-  add(machine, "rect", { x: left - end.width, ...end });
-  add(machine, "rect", { x: right, ...end });
+  add(svg, "text", { x: originX + 10, y: originY + 17, class: "label" }, "Origin");
 }
 
 interface Box {

@@ -4,6 +4,7 @@ import { parseProfile, ROTATIONS, type MachineProfile } from "./core/profile";
 import { buildOptions, PLOT_EXIT, type JobSettings, type SizeSetting } from "./core/settings";
 import { findUnsupported, hasPhysicalSize } from "./core/svg";
 import { drawPreview, formatMm, type Zoom } from "./preview";
+import { initInfoBubbles } from "./info";
 import { initSending } from "./send";
 
 const REBUILD_DELAY_MS = 250;
@@ -66,7 +67,26 @@ function setSendable(hpgl: string | null): void {
   jobChanged();
 }
 
+/** Mirrors the roll width to its slider, which fills up to the thumb. */
+function syncSlider(): void {
+  const slider = element<HTMLInputElement>("material-slider");
+  slider.value = String(usableWidth());
+  const min = Number(slider.min);
+  const share = (Number(slider.value) - min) / (Number(slider.max) - min);
+  slider.style.setProperty("--fill", String(share));
+}
+
+function initRotationDial(): void {
+  const options = [...form.querySelectorAll<HTMLInputElement>('[name="rotation"]')];
+  // The numbers around the dial are radio buttons, the dial itself moves on by one.
+  element<HTMLElement>("rotation").querySelector("svg")!.addEventListener("click", () => {
+    const current = options.findIndex((option) => option.checked);
+    options[(current + 1) % options.length]!.click();
+  });
+}
+
 function syncFields(): void {
+  syncSlider();
   const size = choice("size");
   field("width").disabled = size !== "fit-width";
   field("dpi").disabled = size !== "source-dpi";
@@ -127,7 +147,7 @@ function showResult(result: backend.BuildResult, notices: Notice[], upToDate: bo
 
   segments = parseHpgl(result.hpgl);
   const { widthMm, lengthMm } = jobSize(segments, profile.unitsPerMm);
-  const size = `${formatMm(widthMm)} across the roll, ${formatMm(lengthMm)} along it`;
+  const size = `${formatMm(widthMm)} across, ${formatMm(lengthMm)} along`;
   if (result.exitCode === PLOT_EXIT.tooWide) {
     const excess = formatMm(widthMm - usableWidth());
     const text = `Too wide by ${excess}. The usable width is ${formatMm(usableWidth())}.`;
@@ -235,16 +255,20 @@ function missingTools(setup: backend.Setup): Notice[] {
 }
 
 async function start(): Promise<void> {
+  initInfoBubbles();
   const setup = await backend.loadSetup();
   profile = parseProfile(setup.profile);
   jobPath = setup.jobPath;
-  element<HTMLElement>("machine").textContent =
-    `${profile.deviceName}, ${profile.cuttingWidthMm} mm cutting width`;
+  element<HTMLElement>("machine").textContent = `Cutting width ${profile.cuttingWidthMm} mm`;
   form.querySelector<HTMLInputElement>(
     `[name="rotation"][value="${profile.defaultRotate}"]`,
   )!.checked = true;
   field("material").value = String(profile.cuttingWidthMm);
   field("material").max = String(profile.cuttingWidthMm);
+  const slider = element<HTMLInputElement>("material-slider");
+  slider.max = String(profile.cuttingWidthMm);
+  slider.addEventListener("input", () => (field("material").value = slider.value));
+  initRotationDial();
   syncFields();
   redraw();
 
