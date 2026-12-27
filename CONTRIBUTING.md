@@ -98,6 +98,19 @@ Worth testing explicitly when you add a machine:
 - **Silently clipped jobs** — see the trap above; long designs cut short with
   no error at all.
 
+## Tests
+
+```bash
+./tests/run.sh
+```
+
+Converts the test designs with various options and compares the HPGL byte for
+byte with `tests/fixtures/`. Nothing is sent to a plotter. The fixtures were
+built with vpype 1.15.0; another version may order or round paths differently.
+
+If a change is meant to alter the output, check it with `./plot -n -p` first, then
+rebuild the affected fixture with `./plot -o`.
+
 ## Code style
 
 Shell scripts must work with **bash 3.2**, the version macOS ships. No `mapfile`,

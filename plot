@@ -3,6 +3,7 @@
 #
 #   ./plot design.svg           convert, align and cut
 #   ./plot -n design.svg        dry run: build and show it, send nothing
+#   ./plot -o job.hpgl in.svg   build job.hpgl, send nothing
 #   ./plot -r 270 design.svg    different rotation (0/90/180/270)
 #   ./plot -w 600 design.svg    scale to 600 mm across the roll
 #   ./plot -D 300 design.svg    SVG has no physical size, authored at 300 dpi
@@ -17,6 +18,7 @@
 set -euo pipefail
 
 DRYRUN=0
+OUTFILE=""
 MIRROR=""
 ROTATE=""
 FITWIDTH=""
@@ -34,11 +36,14 @@ QUEUE_OVERRIDE=""
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export PATH="$HOME/.local/bin:$PATH"
 
-usage() { sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
-while getopts ":nmpPr:w:D:s:v:d:q:h" opt; do
+while getopts ":nmpPo:r:w:D:s:v:d:q:h" opt; do
   case "$opt" in
     n) DRYRUN=1 ;;
+    o) OUTFILE="$OPTARG"
+       # An empty name must not fall through to sending the job.
+       [ -n "$OUTFILE" ] || { echo "Error: -o needs a file name." >&2; exit 1; } ;;
     p) PREVIEW=1 ;;
     P) NOPRECUT="--no-precut" ;;
     v) VELOCITY="--velocity $OPTARG" ;;
@@ -134,6 +139,11 @@ else
   echo "-> HPGL: ${BYTES} bytes, ${PENDOWN}x blade down"
 fi
 
+if [ -n "$OUTFILE" ]; then
+  cp "$HPGL" "$OUTFILE"
+  echo "-> Written to $OUTFILE, nothing sent."
+fi
+
 if [ "$DRYRUN" -eq 1 ]; then
   echo "-> Dry run, nothing sent. Contents:"
   echo
@@ -141,6 +151,8 @@ if [ "$DRYRUN" -eq 1 ]; then
   echo
   exit 0
 fi
+
+[ -n "$OUTFILE" ] && exit 0
 
 # CUPS has two independent states: it can ACCEPT jobs while being DISABLED for
 # processing them. `lp` reports success in that case and the job simply sits in

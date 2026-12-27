@@ -283,6 +283,7 @@ To fix it at the source, export with a preset that writes physical units
 ```bash
 ./plot design.svg          # convert, align and cut
 ./plot -n design.svg       # dry run: show dimensions and HPGL, send nothing
+./plot -o job.hpgl in.svg  # build job.hpgl, send nothing
 ./plot -m design.svg       # mirrored, for heat transfer / iron-on vinyl
 ./plot -r 270 design.svg   # rotate: 0, 90 (default), 180, 270
 ./plot ready.hpgl          # send existing HPGL untouched
@@ -293,6 +294,7 @@ To fix it at the source, export with a preset that writes physical units
 | Option | Meaning |
 |---|---|
 | `-n` | Dry run. Convert, print the dimensions and the HPGL, send nothing |
+| `-o FILE` | Write the finished HPGL to `FILE`, send nothing |
 | `-m` | Mirror the output — for heat transfer and iron-on vinyl, which is applied face down |
 | `-p` | Also write `<name>-preview.svg` showing what will end up on the vinyl |
 | `-s TOL` | Path simplification tolerance, default `0.05mm`. `-s 0` keeps every point |
