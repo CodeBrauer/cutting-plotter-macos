@@ -409,6 +409,9 @@ async function start(): Promise<void> {
     }),
   );
 
+  // Without it the app keeps the default menu and works all the same.
+  backend.installMenu().catch(console.error);
+
   const missing = missingTools(setup);
   if (missing.length > 0) {
     show("Setup needed", missing);
@@ -426,10 +429,6 @@ async function start(): Promise<void> {
     if ((event.key === "Backspace" || event.key === "Delete") && !inControl && design) {
       event.preventDefault();
       removeDesign();
-    }
-    if (event.metaKey && event.key === "o") {
-      event.preventDefault();
-      void chooseDesign();
     }
   });
   backend.onFileDrop({

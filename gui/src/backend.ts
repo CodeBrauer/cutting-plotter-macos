@@ -1,9 +1,11 @@
-/** The only module that knows about Tauri. */
+/** Everything Tauri does for the interface. Only this module and app-menu.ts know about it. */
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open } from "@tauri-apps/plugin-dialog";
 import type { MachineProfile } from "./core/profile";
 import type { QueueReport } from "./core/queue";
+
+export { installMenu } from "./app-menu";
 
 export interface Setup {
   profile: string;

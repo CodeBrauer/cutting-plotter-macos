@@ -3,7 +3,7 @@ mod queue;
 
 use plot::BuildResult;
 use queue::QueueReport;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -83,6 +83,33 @@ fn open_print_center() -> Result<(), String> {
     queue::open_print_center()
 }
 
+/// Pages the Help menu opens. The interface can only choose between these.
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Website {
+    Documentation,
+    Issues,
+    Repository,
+}
+
+impl Website {
+    fn url(&self) -> &'static str {
+        match self {
+            Self::Documentation => concat!(env!("CARGO_PKG_REPOSITORY"), "#readme"),
+            Self::Issues => concat!(env!("CARGO_PKG_REPOSITORY"), "/issues"),
+            Self::Repository => env!("CARGO_PKG_REPOSITORY"),
+        }
+    }
+}
+
+#[tauri::command(async)]
+fn open_website(page: Website) -> Result<(), String> {
+    match Command::new("/usr/bin/open").arg(page.url()).status() {
+        Ok(status) if status.success() => Ok(()),
+        _ => Err(format!("{} could not be opened.", page.url())),
+    }
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -92,7 +119,8 @@ fn main() {
             build_job,
             send_job,
             queue_report,
-            open_print_center
+            open_print_center,
+            open_website
         ])
         .run(tauri::generate_context!())
         .expect("could not start the app");

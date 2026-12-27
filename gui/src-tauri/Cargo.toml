@@ -3,6 +3,7 @@ name = "cutting-plotter-gui"
 version = "0.2.0"
 edition = "2021"
 license = "MIT"
+repository = "https://github.com/CodeBrauer/cutting-plotter-macos"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
