@@ -286,7 +286,7 @@ To fix it at the source, export with a preset that writes physical units
 ./plot -o job.hpgl in.svg  # build job.hpgl, send nothing
 ./plot -m design.svg       # mirrored, for heat transfer / iron-on vinyl
 ./plot -r 270 design.svg   # rotate: 0, 90 (default), 180, 270
-./plot ready.hpgl          # send existing HPGL untouched
+./plot ready.hpgl          # send existing HPGL untouched, unless it is too wide
 ```
 
 ### Options

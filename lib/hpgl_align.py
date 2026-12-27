@@ -36,6 +36,9 @@ TRAILER = re.compile(r"(?:PU;|SP0;|IN;|\s)*$")
 # A PU/PD command with its (possibly empty) coordinate list.
 CMD = re.compile(r"(PU|PD)([0-9,\s.-]*)", re.IGNORECASE)
 
+# Every absolute move. Unlike vpype, other software also puts coordinates in PA.
+MOVE = re.compile(r"(?:PU|PD|PA)([0-9,\s.-]*)", re.IGNORECASE)
+
 
 def rotate(x: float, y: float, deg: int) -> tuple[float, float]:
     """Rotate in SVG sense (x right, y down). A true rotation, never a mirror."""
@@ -116,6 +119,29 @@ def add_frame(text: str, x_max: int, y_max: int) -> str:
     return text[:end] + frame + text[end:]
 
 
+def check_width(path: str, max_crossfeed: int, upm: float,
+                allow_overwidth: bool) -> int:
+    """Range-check finished HPGL without changing it."""
+    # Files from other software may carry text in any encoding.
+    with open(path, errors="replace") as fh:
+        text = fh.read()
+    try:
+        ys = [y for body in MOVE.findall(text) for _, y in parse_points(body)]
+    except ValueError as err:
+        print(f"x Cannot check the width of this HPGL: {err}.", file=sys.stderr)
+        return 2
+
+    # The carriage starts at 0, so that position counts as travel too.
+    travel = max(ys + [0]) - min(ys + [0])
+    if travel <= max_crossfeed:
+        return 0
+    label = "TOO WIDE" if allow_overwidth else "ABORTED"
+    print(f"x {label}: this HPGL moves {travel / upm:.1f} mm across the roll, the "
+          f"cutting width is {max_crossfeed / upm:.0f} mm.\n"
+          "  Rebuild it from the design at a smaller size.", file=sys.stderr)
+    return EXIT_OVERWIDTH if allow_overwidth else 1
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -136,6 +162,9 @@ def main() -> int:
     ap.add_argument("-f", "--frame", type=float, metavar="MM",
                     help="cut a weeding frame this many mm around the design. "
                          "It adds to the size set by --fit-width")
+    ap.add_argument("--check", action="store_true",
+                    help="only check that finished HPGL fits the cutting "
+                         "width, write nothing")
     ap.add_argument("--allow-overwidth", action="store_true",
                     help="write the output even if it exceeds the cutting "
                          f"width, and exit with {EXIT_OVERWIDTH}. For "
@@ -151,6 +180,10 @@ def main() -> int:
                          "units would otherwise be read as "
                          f"{SVG_USER_UNIT_DPI:g} dpi and come out too large")
     args = ap.parse_args()
+
+    if args.check:
+        return check_width(args.infile, args.max_crossfeed, args.units_per_mm,
+                           args.allow_overwidth)
 
     if args.fit_width and args.source_dpi:
         print("x Use either --fit-width or --source-dpi, not both: they both "

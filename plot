@@ -107,7 +107,11 @@ source "$PROFILE"
 
 if [[ "$IN" == *.hpgl ]]; then
   # Existing HPGL is left untouched -- otherwise the axis tests would be useless.
+  # Only the width is checked: too wide drives the carriage into the end stop.
   HPGL="$IN"
+  "$ALIGN" "$HPGL" --check $ALLOW_OVERWIDTH \
+    --units-per-mm "$UNITS_PER_MM" \
+    --max-crossfeed "$MAX_CROSSFEED_UNITS" || ALIGN_STATUS=$?
 else
   command -v vpype >/dev/null || {
     echo "Error: vpype is missing. Install it with: uv tool install vpype" >&2; exit 1; }
@@ -138,11 +142,12 @@ else
     --units-per-mm "$UNITS_PER_MM" \
     --max-crossfeed "$MAX_CROSSFEED_UNITS" \
     -o "$HPGL" || ALIGN_STATUS=$?
-  case "$ALIGN_STATUS" in
-    0|"$EXIT_OVERWIDTH") ;;
-    *) exit "$ALIGN_STATUS" ;;
-  esac
 fi
+
+case "$ALIGN_STATUS" in
+  0|"$EXIT_OVERWIDTH") ;;
+  *) exit "$ALIGN_STATUS" ;;
+esac
 
 if [ "$PREVIEW" -eq 1 ]; then
   PREVIEW_OUT="./$(basename "${IN%.*}")-preview.svg"

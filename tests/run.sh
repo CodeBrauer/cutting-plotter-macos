@@ -49,20 +49,34 @@ while IFS='|' read -r name design opts; do
   fi
 done <<< "$CASES"
 
-# name | expected exit code | output file expected | plot options
+# Finished HPGL, as other software might write it.
+echo "IN;PU0,0;PD100,25200;PU;" > "$TMP/fits.hpgl"
+echo "IN;PU0,0;PD100,25201;PU;" > "$TMP/wide.hpgl"
+echo "IN;PU;PA100,25201;PD;PA0,0;PU;" > "$TMP/wide-pa.hpgl"
+echo "IN;PU0,-10000;PD100,20000;PU;" > "$TMP/wide-negative.hpgl"
+F="tests/mirror-test-f.svg"
+
+# name | expected exit code | output file expected | input | plot options
 # The queue does not exist, so a broken check cannot reach a plotter.
-LIMITS="fits exactly with frame|0|yes|-w 620 -f 5
-frame makes it too wide|1|no|-w 625 -f 5
-too wide is refused|1|no|-w 700
-too wide is written with -O|3|yes|-w 700 -O
-frame of 0 mm is refused|2|no|-f 0"
+LIMITS="fits exactly with frame|0|yes|$F|-w 620 -f 5
+frame makes it too wide|1|no|$F|-w 625 -f 5
+too wide is refused|1|no|$F|-w 700
+too wide is written with -O|3|yes|$F|-w 700 -O
+frame of 0 mm is refused|2|no|$F|-f 0
+finished HPGL that fits|0|yes|$TMP/fits.hpgl|
+finished HPGL too wide|1|no|$TMP/wide.hpgl|
+finished HPGL too wide via PA|1|no|$TMP/wide-pa.hpgl|
+finished HPGL too wide via negative Y|1|no|$TMP/wide-negative.hpgl|
+finished HPGL too wide with -O|3|yes|$TMP/wide.hpgl|-O
+axis test Y|0|yes|tests/axis-y-crossfeed.hpgl|
+axis test X|0|yes|tests/axis-x-feed.hpgl|"
 
 check_limit() {
-  local name="$1" want_code="$2" want_file="$3" opts="$4"
+  local name="$1" want_code="$2" want_file="$3" input="$4" opts="$5"
   local out="$TMP/limit.hpgl" code=0 file=no
   rm -f "$out"
   # shellcheck disable=SC2086
-  ./plot -d "$DEVICE" -q no-such-queue $opts -o "$out" tests/mirror-test-f.svg \
+  ./plot -d "$DEVICE" -q no-such-queue $opts -o "$out" "$input" \
     >"$TMP/limit.log" 2>&1 </dev/null || code=$?
   [ -f "$out" ] && file=yes
   if [ "$code" = "$want_code" ] && [ "$file" = "$want_file" ]; then
@@ -73,8 +87,8 @@ check_limit() {
   fi
 }
 
-while IFS='|' read -r name code file opts; do
-  check_limit "$name" "$code" "$file" "$opts"
+while IFS='|' read -r name code file input opts; do
+  check_limit "$name" "$code" "$file" "$input" "$opts"
 done <<< "$LIMITS"
 
 if REFUSED="$(./plot -d "$DEVICE" -q no-such-queue -O tests/mirror-test-f.svg 2>&1)" \
