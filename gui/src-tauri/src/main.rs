@@ -1,0 +1,71 @@
+mod plot;
+
+use plot::BuildResult;
+use serde::Serialize;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use tauri::{AppHandle, Manager};
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Setup {
+    /// Contents of the machine's profile.env.
+    profile: String,
+    /// Where jobs have to be written.
+    job_path: String,
+    has_vpype: bool,
+    has_python: bool,
+}
+
+fn resources(app: &AppHandle) -> Result<PathBuf, String> {
+    app.path().resource_dir().map_err(|e| e.to_string())
+}
+
+fn job_path(app: &AppHandle) -> Result<PathBuf, String> {
+    let dir = app.path().app_cache_dir().map_err(|e| e.to_string())?;
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir.join("job.hpgl"))
+}
+
+fn succeeds(script: &str) -> bool {
+    Command::new("/bin/bash").args(["-c", script]).output().is_ok_and(|o| o.status.success())
+}
+
+#[tauri::command(async)]
+fn load_setup(app: AppHandle) -> Result<Setup, String> {
+    let profile = resources(&app)?.join("devices").join(plot::DEVICE).join("profile.env");
+    Ok(Setup {
+        profile: fs::read_to_string(&profile)
+            .map_err(|e| format!("{}: {e}", profile.display()))?,
+        job_path: job_path(&app)?.to_string_lossy().into_owned(),
+        // Apps started from Finder do not have ~/.local/bin in PATH, plot adds it.
+        has_vpype: succeeds("PATH=\"$HOME/.local/bin:$PATH\" command -v vpype"),
+        // /usr/bin/python3 always exists but needs the command line tools to run.
+        has_python: succeeds(
+            "[ \"$(command -v python3)\" != /usr/bin/python3 ] || xcode-select -p",
+        ),
+    })
+}
+
+#[tauri::command(async)]
+fn read_svg(path: String) -> Result<String, String> {
+    if !plot::is_svg(Path::new(&path)) {
+        return Err("Only SVG files can be opened.".into());
+    }
+    let bytes = fs::read(&path).map_err(|e| format!("Could not read the file: {e}"))?;
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+#[tauri::command(async)]
+fn build_job(app: AppHandle, input: String, options: Vec<String>) -> Result<BuildResult, String> {
+    plot::build(&resources(&app)?, &input, &options, &job_path(&app)?)
+}
+
+fn main() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .invoke_handler(tauri::generate_handler![load_setup, read_svg, build_job])
+        .run(tauri::generate_context!())
+        .expect("could not start the app");
+}

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Cutting Plotter</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <form id="settings" class="settings" autocomplete="off">
+      <header>
+        <button type="button" id="open" title="Open SVG (⌘O)">Open SVG…</button>
+        <span id="file-name" class="file-name">No design loaded</span>
+      </header>
+
+      <fieldset>
+        <legend>Position</legend>
+        <div class="row">
+          <span id="rotation-label">Rotation</span>
+          <div class="segmented" role="radiogroup" aria-labelledby="rotation-label">
+            <label><input type="radio" name="rotation" value="0" /><span>0°</span></label>
+            <label><input type="radio" name="rotation" value="90" /><span>90°</span></label>
+            <label><input type="radio" name="rotation" value="180" /><span>180°</span></label>
+            <label><input type="radio" name="rotation" value="270" /><span>270°</span></label>
+          </div>
+        </div>
+        <label class="check"><input type="checkbox" name="mirror" /> Mirror for heat transfer vinyl</label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Size</legend>
+        <label class="check"><input type="radio" name="size" value="as-exported" checked /> As exported</label>
+        <div class="row">
+          <label class="check"><input type="radio" name="size" value="fit-width" /> Width across the roll</label>
+          <span class="number"><input type="number" name="width" value="100" min="1" step="any" aria-label="Width in mm" /> mm</span>
+        </div>
+        <div class="row">
+          <label class="check"><input type="radio" name="size" value="source-dpi" /> Document resolution</label>
+          <span class="number"><input type="number" name="dpi" value="300" min="1" step="any" aria-label="Resolution in dpi" /> dpi</span>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Cutting</legend>
+        <div class="row">
+          <label class="check"><input type="checkbox" name="frame-on" /> Weeding frame</label>
+          <span class="number"><input type="number" name="frame" value="5" min="0.1" step="any" aria-label="Frame distance in mm" /> mm</span>
+        </div>
+        <label class="check"><input type="checkbox" name="precut" checked /> Align the blade first</label>
+        <div class="row">
+          <label class="check"><input type="checkbox" name="speed-on" /> Set speed</label>
+          <span class="number"><input type="number" name="speed" value="100" min="1" step="1" aria-label="Speed" title="The unit is machine specific. Compare with the panel." /> VS</span>
+        </div>
+        <div class="row">
+          <label for="simplify">Simplify curves</label>
+          <span class="number"><input type="number" id="simplify" name="simplify" value="0.05" min="0" step="0.01" /> mm</span>
+        </div>
+      </fieldset>
+    </form>
+
+    <main id="stage" class="stage">
+      <div class="toolbar">
+        <span id="machine"></span>
+        <div class="segmented" role="radiogroup" aria-label="Zoom">
+          <label><input type="radio" name="zoom" value="roll" checked /><span>Whole width</span></label>
+          <label><input type="radio" name="zoom" value="job" /><span>Zoom to job</span></label>
+        </div>
+      </div>
+      <div class="canvas">
+        <svg id="preview" role="img" aria-label="The job on the material, seen from above"></svg>
+        <p id="empty" class="empty">Drop an SVG here or open one to see it on the material.</p>
+      </div>
+      <footer aria-live="polite">
+        <p id="status"></p>
+        <ul id="notices"></ul>
+      </footer>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

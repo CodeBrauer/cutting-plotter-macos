@@ -1,0 +1,112 @@
+:root {
+  color-scheme: light dark;
+  --panel: light-dark(#f4f4f5, #28292c);
+  --stage: light-dark(#dfe1e5, #1b1c1e);
+  --line: light-dark(#cfd1d6, #3d3f44);
+  --field: light-dark(#fff, #1f2023);
+  --text: light-dark(#1d1e20, #ececee);
+  --muted: light-dark(#5b5e66, #a3a6ae);
+  --accent: light-dark(#1d5fa8, #6aa9ec);
+  --error: light-dark(#b3261e, #ff8a80);
+  --warning: light-dark(#7a4d00, #f0b858);
+  font: 13px/1.4 -apple-system, system-ui, sans-serif;
+  color: var(--text);
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  height: 100vh;
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  overflow: hidden;
+  user-select: none;
+  cursor: default;
+}
+
+.settings {
+  overflow-y: auto;
+  padding: 16px;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+}
+
+.settings header { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+.file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+
+button {
+  flex: none;
+  padding: 6px 12px;
+  font: inherit;
+  font-weight: 600;
+  color: light-dark(#fff, #10161d);
+  background: var(--accent);
+  border: 0;
+  border-radius: 6px;
+}
+button:active { filter: brightness(0.9); }
+button:disabled { opacity: 0.45; }
+
+fieldset { margin: 0 0 20px; padding: 0; border: 0; display: grid; gap: 8px; }
+legend { padding: 0; margin-bottom: 8px; font-weight: 600; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 26px; }
+.check { display: flex; align-items: center; gap: 6px; }
+.check input { margin: 0; accent-color: var(--accent); }
+
+.number { display: grid; grid-template-columns: 64px 24px; align-items: center; gap: 6px; color: var(--muted); }
+.number input {
+  width: 100%;
+  padding: 4px 6px;
+  font: inherit;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+.number input::-webkit-inner-spin-button { display: none; }
+.number input:disabled { opacity: 0.5; }
+
+.segmented { display: flex; border: 1px solid var(--line); border-radius: 6px; background: var(--field); overflow: hidden; }
+.segmented input { position: absolute; opacity: 0; pointer-events: none; }
+.segmented span { display: block; padding: 4px 9px; }
+.segmented label + label { border-left: 1px solid var(--line); }
+.segmented input:checked + span { color: light-dark(#fff, #10161d); background: var(--accent); }
+
+:is(button, .number input, .check input):focus-visible,
+.segmented label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.stage { min-width: 0; display: grid; grid-template-rows: auto 1fr auto; background: var(--stage); }
+.stage.drop-target { box-shadow: inset 0 0 0 3px var(--accent); }
+.toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; color: var(--muted); }
+.toolbar .segmented { color: var(--text); }
+.canvas { position: relative; min-height: 0; overflow: hidden; }
+.canvas svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.empty { position: absolute; inset: 0 0 56px; margin: auto; height: fit-content; text-align: center; color: #55585f; }
+
+footer { min-height: 60px; max-height: 40vh; overflow-y: auto; padding: 10px 16px; background: var(--panel); border-top: 1px solid var(--line); user-select: text; }
+footer p { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+footer ul { margin: 4px 0 0; padding: 0; list-style: none; }
+footer li { white-space: pre-wrap; }
+.error { color: var(--error); }
+.warning { color: var(--warning); }
+
+/* The material stays light in both themes, like the vinyl it stands for. */
+.material { fill: #fbfaf7; }
+.grid { stroke: #e3e1da; }
+.bounds { fill: none; stroke: #8b8f98; stroke-dasharray: 4 4; }
+.cut { fill: none; stroke: #14161a; stroke-width: 1.25; vector-effect: non-scaling-stroke; }
+.outside { stroke: #d3382c; }
+.overhang { fill: #f3cfca; }
+.machine rect { fill: #4a4e57; }
+.machine .rail { stroke: #15171a; stroke-width: 3; }
+.machine .end { fill: #6b707a; }
+.origin { fill: #d3382c; }
+.label { fill: var(--muted); font-size: 11px; }
+.dimension path { fill: none; stroke: var(--accent); }
+.dimension text { fill: var(--accent); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.dimension.too-wide path { stroke: var(--error); }
+.dimension.too-wide text { fill: var(--error); }

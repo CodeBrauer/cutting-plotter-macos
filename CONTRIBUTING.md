@@ -111,15 +111,24 @@ built with vpype 1.15.0; another version may order or round paths differently.
 If a change is meant to alter the output, check it with `./plot -n -p` first, then
 rebuild the affected fixture with `./plot -o`.
 
-The GUI core in `gui/src/core/` is plain TypeScript, tested against the same
-fixtures. Node and pnpm versions are pinned in `mise.toml`:
+## GUI
+
+The app in `gui/` is built with [Tauri](https://tauri.app) and runs the `plot`
+script it bundles, so there is only one implementation of the conversion. Node,
+pnpm and Rust versions are pinned in `mise.toml`.
 
 ```bash
 cd gui
 pnpm install
-pnpm test
+pnpm tauri dev      # run the app
+pnpm test           # core logic, against the same fixtures as the CLI
 pnpm typecheck
+(cd src-tauri && cargo test)
 ```
+
+- `src/core/`: plain TypeScript without any Tauri calls
+- `src/backend.ts`: the only module that talks to Tauri
+- `src-tauri/`: runs `plot` and reads files, no plotter logic
 
 ## Code style
 

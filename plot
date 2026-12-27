@@ -136,6 +136,12 @@ else
     linesort \
     write --device "$VPYPE_DEVICE" --page-size raw --absolute --quiet "$RAW" >/dev/null
 
+  # vpype writes no file at all when the design has no paths, and exits with 0.
+  [ -f "$RAW" ] || {
+    echo "Error: '$(basename "$IN")' contains no paths to cut." >&2
+    echo "       Convert text and symbols to curves before exporting." >&2
+    exit 1; }
+
   # Rotate the axes, align to the origin, verify the cutting width.
   "$ALIGN" "$RAW" -r "$ROTATE" $MIRROR $FITWIDTH $SRCDPI $VELOCITY $NOPRECUT \
     $FRAME $ALLOW_OVERWIDTH \

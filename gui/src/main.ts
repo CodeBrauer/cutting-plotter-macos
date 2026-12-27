@@ -1,0 +1,246 @@
+import * as backend from "./backend";
+import { jobSize, parseHpgl, type Segment } from "./core/hpgl";
+import { parseProfile, ROTATIONS, type MachineProfile } from "./core/profile";
+import { buildOptions, PLOT_EXIT, type JobSettings, type SizeSetting } from "./core/settings";
+import { findUnsupported, hasPhysicalSize } from "./core/svg";
+import { drawPreview, formatMm, type Zoom } from "./preview";
+
+const REBUILD_DELAY_MS = 250;
+
+type Level = "error" | "warning";
+interface Notice {
+  level: Level;
+  text: string;
+}
+
+const element = <T extends Element>(id: string) => document.getElementById(id) as unknown as T;
+const form = element<HTMLFormElement>("settings");
+const stage = element<HTMLElement>("stage");
+const preview = element<SVGSVGElement>("preview");
+
+let profile: MachineProfile;
+let jobPath = "";
+let design: { path: string; warnings: string[]; physicalSize: boolean } | null = null;
+let segments: Segment[] = [];
+let zoom: Zoom = "roll";
+
+const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
+const choice = (name: string) => new FormData(form).get(name);
+
+function readSize(): SizeSetting {
+  switch (choice("size")) {
+    case "fit-width":
+      return { mode: "fit-width", widthMm: field("width").valueAsNumber };
+    case "source-dpi":
+      return { mode: "source-dpi", dpi: field("dpi").valueAsNumber };
+    default:
+      return { mode: "as-exported" };
+  }
+}
+
+function readSettings(): JobSettings {
+  return {
+    rotation: ROTATIONS.find((r) => String(r) === choice("rotation")) ?? profile.defaultRotate,
+    mirror: field("mirror").checked,
+    size: readSize(),
+    simplifyMm: field("simplify").valueAsNumber,
+    speed: field("speed-on").checked ? field("speed").valueAsNumber : null,
+    precut: field("precut").checked,
+    frameMm: field("frame-on").checked ? field("frame").valueAsNumber : null,
+  };
+}
+
+function syncFields(): void {
+  const size = choice("size");
+  field("width").disabled = size !== "fit-width";
+  field("dpi").disabled = size !== "source-dpi";
+  field("frame").disabled = !field("frame-on").checked;
+  field("speed").disabled = !field("speed-on").checked;
+}
+
+function show(status: string, notices: Notice[] = []): void {
+  element<HTMLElement>("status").textContent = status;
+  element<HTMLElement>("notices").replaceChildren(
+    ...notices.map(({ level, text }) => {
+      const item = document.createElement("li");
+      item.className = level;
+      item.textContent = text;
+      return item;
+    }),
+  );
+}
+
+function redraw(): void {
+  if (profile) drawPreview(preview, segments, profile, zoom);
+  element<HTMLElement>("empty").hidden = design !== null;
+}
+
+function designNotices(settings: JobSettings): Notice[] {
+  if (!design) return [];
+  const texts = [...design.warnings];
+  if (!design.physicalSize && settings.size.mode === "as-exported") {
+    texts.push(
+      "The SVG has no physical size, so 96 dpi is assumed. Set the width or the document resolution.",
+    );
+  }
+  return texts.map((text) => ({ level: "warning", text }));
+}
+
+function fail(text: string, notices: Notice[] = []): void {
+  segments = [];
+  show("No job", [{ level: "error", text }, ...notices]);
+}
+
+/** Drops progress and library output, so only what plot says about the error is left. */
+function errorText(message: string): string {
+  return message
+    .split("\n")
+    .filter((line) => !/^(-> |WARNING:)/.test(line))
+    .map((line) => line.trim().replace(/^(x|Error:) /, ""))
+    .join("\n");
+}
+
+function showResult(result: backend.BuildResult, notices: Notice[]): void {
+  const usable = result.exitCode === PLOT_EXIT.fits || result.exitCode === PLOT_EXIT.tooWide;
+  if (!usable || result.hpgl === null) {
+    fail(errorText(result.message) || "The design could not be converted.", notices);
+    return;
+  }
+
+  segments = parseHpgl(result.hpgl);
+  const { widthMm, lengthMm } = jobSize(segments, profile.unitsPerMm);
+  const size = `${formatMm(widthMm)} across the roll, ${formatMm(lengthMm)} along it`;
+  if (result.exitCode === PLOT_EXIT.tooWide) {
+    const excess = formatMm(widthMm - profile.cuttingWidthMm);
+    const text = `Too wide by ${excess}. The machine cuts up to ${profile.cuttingWidthMm} mm.`;
+    show(size, [{ level: "error", text }, ...notices]);
+  } else {
+    show(size, notices);
+  }
+}
+
+async function build(): Promise<void> {
+  if (!design) return;
+  const input = design.path;
+  const settings = readSettings();
+  const notices = designNotices(settings);
+  try {
+    const options = buildOptions(settings, jobPath);
+    show("Converting…", notices);
+    const result = await backend.buildJob(input, options);
+    // Another file was opened meanwhile, its own build follows.
+    if (design?.path !== input) return;
+    showResult(result, notices);
+  } catch (error) {
+    fail(error instanceof Error ? error.message : String(error), notices);
+  }
+  redraw();
+}
+
+// Builds share one output file, so they run one at a time. A change during a
+// build starts another one afterwards.
+let timer: ReturnType<typeof setTimeout> | undefined;
+let building = false;
+let changed = false;
+
+async function buildLatest(): Promise<void> {
+  changed = true;
+  if (building) return;
+  building = true;
+  while (changed) {
+    changed = false;
+    await build();
+  }
+  building = false;
+}
+
+function scheduleBuild(): void {
+  clearTimeout(timer);
+  timer = setTimeout(() => void buildLatest(), REBUILD_DELAY_MS);
+}
+
+async function openDesign(path: string): Promise<void> {
+  element<HTMLElement>("file-name").textContent = path.split("/").at(-1) ?? path;
+  try {
+    const svg = new DOMParser().parseFromString(await backend.readSvg(path), "image/svg+xml");
+    if (svg.querySelector("parsererror") || svg.documentElement.localName !== "svg") {
+      throw new Error("This file is not a valid SVG.");
+    }
+    design = { path, warnings: findUnsupported(svg), physicalSize: hasPhysicalSize(svg) };
+  } catch (error) {
+    design = null;
+    fail(error instanceof Error ? error.message : String(error));
+    redraw();
+    return;
+  }
+  await buildLatest();
+}
+
+async function chooseDesign(): Promise<void> {
+  const path = await backend.chooseSvg();
+  if (path) await openDesign(path);
+}
+
+function missingTools(setup: backend.Setup): Notice[] {
+  const notices: Notice[] = [];
+  if (!setup.hasPython) {
+    notices.push({
+      level: "error",
+      text: "Python is missing. Run “xcode-select --install” in Terminal, then restart this app.",
+    });
+  }
+  if (!setup.hasVpype) {
+    notices.push({
+      level: "error",
+      text: "vpype is missing. Run “uv tool install vpype” in Terminal, then restart this app.",
+    });
+  }
+  return notices;
+}
+
+async function start(): Promise<void> {
+  const setup = await backend.loadSetup();
+  profile = parseProfile(setup.profile);
+  jobPath = setup.jobPath;
+  element<HTMLElement>("machine").textContent =
+    `${profile.deviceName}, ${profile.cuttingWidthMm} mm cutting width`;
+  form.querySelector<HTMLInputElement>(
+    `[name="rotation"][value="${profile.defaultRotate}"]`,
+  )!.checked = true;
+  syncFields();
+  redraw();
+
+  new ResizeObserver(redraw).observe(preview);
+  document.querySelectorAll<HTMLInputElement>('[name="zoom"]').forEach((input) =>
+    input.addEventListener("change", () => {
+      zoom = input.value as Zoom;
+      redraw();
+    }),
+  );
+
+  const missing = missingTools(setup);
+  if (missing.length > 0) {
+    show("Setup needed", missing);
+    element<HTMLButtonElement>("open").disabled = true;
+    return;
+  }
+
+  form.addEventListener("submit", (event) => event.preventDefault());
+  form.addEventListener("input", () => {
+    syncFields();
+    scheduleBuild();
+  });
+  element<HTMLButtonElement>("open").addEventListener("click", () => void chooseDesign());
+  window.addEventListener("keydown", (event) => {
+    if (event.metaKey && event.key === "o") {
+      event.preventDefault();
+      void chooseDesign();
+    }
+  });
+  backend.onFileDrop({
+    hover: (active) => stage.classList.toggle("drop-target", active),
+    drop: (path) => void openDesign(path),
+  });
+}
+
+start().catch((error: unknown) => fail(`The app could not start: ${String(error)}`));

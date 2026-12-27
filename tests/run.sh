@@ -55,6 +55,7 @@ echo "IN;PU0,0;PD100,25201;PU;" > "$TMP/wide.hpgl"
 echo "IN;PU;PA100,25201;PD;PA0,0;PU;" > "$TMP/wide-pa.hpgl"
 echo "IN;PU0,-10000;PD100,20000;PU;" > "$TMP/wide-negative.hpgl"
 F="tests/mirror-test-f.svg"
+echo '<svg xmlns="http://www.w3.org/2000/svg"><text y="20">Hi</text></svg>' > "$TMP/text.svg"
 
 # name | expected exit code | output file expected | input | plot options
 # The queue does not exist, so a broken check cannot reach a plotter.
@@ -68,6 +69,7 @@ finished HPGL too wide|1|no|$TMP/wide.hpgl|
 finished HPGL too wide via PA|1|no|$TMP/wide-pa.hpgl|
 finished HPGL too wide via negative Y|1|no|$TMP/wide-negative.hpgl|
 finished HPGL too wide with -O|3|yes|$TMP/wide.hpgl|-O
+design without paths|1|no|$TMP/text.svg|
 axis test Y|0|yes|tests/axis-y-crossfeed.hpgl|
 axis test X|0|yes|tests/axis-x-feed.hpgl|"
 
