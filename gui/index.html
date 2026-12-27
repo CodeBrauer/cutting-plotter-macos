@@ -98,8 +98,19 @@
           <span class="number"><input type="number" name="frame" value="5" min="0.1" step="any" aria-label="Frame distance in mm" /> mm</span>
         </div>
         <div class="row sub">
-          <label class="check"><input type="checkbox" name="frame-line" /> Line through it</label>
-          <button type="button" class="info" aria-label="About the line through the frame" data-info="Also cuts a line through the middle of the frame, along its longer side. The excess vinyl then comes off in two halves, which helps with text. The line stops at the design and never cuts into it.">i</button>
+          <label class="check"><input type="checkbox" name="lines-on" /> Lines through it</label>
+          <button type="button" class="info" aria-label="About the lines through the frame" data-info="Divides the frame, so the excess vinyl comes off in pieces. Middle: one line along the longer side. Rows: a line between the rows of a text, or the middle if there is no gap. Custom: place every line yourself. Lines stop at the design and never cut into it.">i</button>
+        </div>
+        <div id="line-options" class="line-options" hidden>
+          <div class="segmented" role="radiogroup" aria-label="Where the lines go">
+            <label><input type="radio" name="lines" value="middle" checked /><span>Middle</span></label>
+            <label><input type="radio" name="lines" value="gaps" /><span>Rows</span></label>
+            <label><input type="radio" name="lines" value="custom" /><span>Custom</span></label>
+          </div>
+          <div id="custom-lines" class="custom-lines" hidden>
+            <div id="lines"></div>
+            <button type="button" id="add-line">Add line</button>
+          </div>
         </div>
         <div class="row">
           <label class="check"><input type="checkbox" name="merge" /> Unite shapes</label>

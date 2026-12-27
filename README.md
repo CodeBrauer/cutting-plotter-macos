@@ -302,7 +302,7 @@ To fix it at the source, export with a preset that writes physical units
 | `-s TOL` | Path simplification tolerance, default `0.05mm`. `-s 0` keeps every point |
 | `-v N` | Cutting speed, sent as `VS`. The unit is machine specific — compare against your panel |
 | `-f MM` | Cut a weeding frame this far around the design. It comes on top of the `-w` size and counts towards the cutting width |
-| `-x` | With `-f`: also cut a line through the middle of the frame, along its longer side, so the excess vinyl comes off in two halves. It leaves out the design |
+| `-x WHERE` | With `-f`: also divide the frame, so the excess vinyl comes off in pieces. The lines leave out the design. `middle` cuts one line along the longer side, `gaps` cuts between the rows of a text (or like `middle` if there is no gap), `33,66` cuts at these percentages from the top of the design |
 | `-u` | Unite overlapping shapes into the outline you see — see below |
 | `-W MM` | Width of the loaded material. Refuses jobs wider than that instead of only checking the machine's cutting width |
 | `-a` | Area test: trace the outline of the job with the blade up, cut nothing |

@@ -3,7 +3,7 @@
  * at the origin, the edge nearest to the operator, and works towards the machine.
  */
 import { jobSize, type Segment } from "./core/hpgl";
-import { toMaterial } from "./core/material";
+import { toMaterial, type Turn } from "./core/material";
 import type { MachineProfile } from "./core/profile";
 import type { Moment } from "./core/simulate";
 import { drawMachine, MACHINE_HEIGHT } from "./machine";
@@ -29,8 +29,12 @@ function cutPath(segments: Segment[], unitsPerMm: number): string {
     .join("");
 }
 
-/** Shows a moment of the simulation, or the whole job for null. */
-export type ShowMoment = (moment: Moment | null) => void;
+export interface Preview {
+  /** Shows a moment of the simulation, or the whole job for null. */
+  showMoment(moment: Moment | null): void;
+  /** Marks where lines through the job will go, in percent from the top of the design. */
+  showLines(positions: number[], turn: Turn): void;
+}
 
 export const formatMm = (mm: number) => `${mm.toFixed(1)} mm`;
 
@@ -40,10 +44,10 @@ export function drawPreview(
   profile: MachineProfile,
   materialWidthMm: number,
   zoom: Zoom,
-): ShowMoment {
+): Preview {
   const { clientWidth: width, clientHeight: height } = svg;
   svg.replaceChildren();
-  if (width === 0 || height === 0) return () => {};
+  if (width === 0 || height === 0) return { showMoment: () => {}, showLines: () => {} };
   svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
 
   const job = jobSize(segments, profile.unitsPerMm);
@@ -69,14 +73,16 @@ export function drawPreview(
 
   const defs = add(svg, "defs", {});
   const inside = add(defs, "clipPath", { id: "inside" });
-  const material = { x: edge, y: 0, width: originX - edge, height: originY };
+  // Starts below the upper edge of the machine, where it would show.
+  const under = MACHINE_HEIGHT / 2;
+  const material = { x: edge, y: under, width: originX - edge, height: originY - under };
   add(inside, "rect", { ...material, y: -height, height: 3 * height });
   add(svg, "rect", { ...material, class: "material" });
 
   for (let mm = 0; x(mm) > Math.max(edge, 0) - 1; mm += GRID_MM) {
-    add(svg, "line", { x1: x(mm), x2: x(mm), y1: 0, y2: originY, class: "grid" });
+    add(svg, "line", { x1: x(mm), x2: x(mm), y1: under, y2: originY, class: "grid" });
   }
-  for (let mm = GRID_MM; y(mm) > 0; mm += GRID_MM) {
+  for (let mm = GRID_MM; y(mm) > under; mm += GRID_MM) {
     add(svg, "line", { x1: edge, x2: originX, y1: y(mm), y2: y(mm), class: "grid" });
   }
 
@@ -106,6 +112,7 @@ export function drawPreview(
     transform: `translate(${originX} ${originY}) scale(${scale})`,
     class: "cut done",
   });
+  const lines = add(svg, "path", { class: "planned-line" });
   const guide = add(svg, "path", { class: "guide" });
 
   // Last, so the material comes out from underneath.
@@ -117,7 +124,20 @@ export function drawPreview(
 
   let finished = -1;
   let finishedPath = "";
-  return (moment) => {
+  function showLines(positions: number[], turn: Turn): void {
+    if (!hasJob) return;
+    const box = { left: x(job.widthMm), top: y(job.lengthMm), right: originX, bottom: originY };
+    const isReversed = turn === 90 || turn === 180;
+    const d = positions.map((percent) => {
+      const share = isReversed ? 1 - percent / 100 : percent / 100;
+      return turn === 0 || turn === 180
+        ? `M${box.left},${box.top + share * (box.bottom - box.top)}H${box.right}`
+        : `M${box.left + share * (box.right - box.left)},${box.top}V${box.bottom}`;
+    });
+    lines.setAttribute("d", d.join(""));
+  }
+
+  function showMoment(moment: Moment | null): void {
     cuts.classList.toggle("pending", moment !== null);
     for (const e of [done, guide, blade]) e.toggleAttribute("hidden", moment === null);
     if (!moment) {
@@ -140,7 +160,9 @@ export function drawPreview(
     blade.setAttribute("cx", String(bladeX));
     blade.setAttribute("cy", String(bladeY));
     blade.classList.toggle("down", moment.penDown);
-  };
+  }
+
+  return { showMoment, showLines };
 }
 
 interface Box {

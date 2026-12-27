@@ -36,6 +36,12 @@ LINE_GAP_MM = 0.5
 MIN_LINE_MM = 1.0
 CLOSED_TOLERANCE_MM = 0.2
 
+# Where the lines through a weeding frame go, besides positions in percent.
+LINE_MIDDLE = "middle"
+LINE_GAPS = "gaps"
+MIN_STRIP_MM = 2.0
+MIN_STRIP_SHARE = 1 / 3   # of the widest strip
+
 # Commands that end a job. The weeding frame goes in front of them.
 TRAILER = re.compile(r"(?:PU;|SP0;|IN;|\s)*$")
 
@@ -168,17 +174,61 @@ def blocked_ranges(path: list[tuple[float, float]], level: float,
     return ranges
 
 
-def weeding_line(text: str, x_max: int, y_max: int, upm: float) -> str:
-    """Halve the frame along its longer side, without cutting into the design."""
-    along_feed = x_max >= y_max
-    length, level = (x_max, y_max / 2) if along_feed else (y_max, x_max / 2)
+def free_strips(spans: list[tuple[float, float]], upm: float) -> list[float]:
+    """The middle of every strip that crosses the design without touching it."""
+    strips = []
+    reached = None
+    for start, end in sorted(spans):
+        if reached is not None and start > reached:
+            strips.append((start - reached, (start + reached) / 2))
+        reached = end if reached is None else max(reached, end)
+    widest = max((width for width, _ in strips), default=0)
+    # Dots and accents leave a narrow strip of their own above the letters.
+    limit = max(MIN_STRIP_MM * upm, widest * MIN_STRIP_SHARE)
+    return [middle for width, middle in strips if width >= limit]
+
+
+def weeding_lines(text: str, x_max: int, y_max: int, upm: float,
+                  lines: str | list[float], top: tuple[float, float]) -> str:
+    """Divide the frame for weeding, without cutting into the design.
+
+    `lines` is LINE_MIDDLE, LINE_GAPS or a list of positions in percent, counted
+    from the top of the design. `top` is the direction in which that top points.
+    """
+    paths = cut_paths(text)
+    # Rows of text run at right angles to the direction of their top.
+    along_feed = top[0] == 0
+    levels: list[float] = []
+    if lines == LINE_GAPS:
+        axis = 1 if along_feed else 0
+        levels = free_strips([(min(p[axis] for p in path), max(p[axis] for p in path))
+                              for path in paths], upm)
+        if not levels:
+            print("-> No free strip across the design, the line goes through the "
+                  "middle", file=sys.stderr)
+    elif lines != LINE_MIDDLE:
+        height = y_max if along_feed else x_max
+        from_top = top[0] + top[1] > 0
+        levels = [height * (1 - share / 100 if from_top else share / 100)
+                  for share in lines]
+    if not levels:
+        along_feed = x_max >= y_max
+        levels = [(y_max if along_feed else x_max) / 2]
+
+    if not along_feed:
+        paths = [[(y, x) for x, y in path] for path in paths]
+    length = x_max if along_feed else y_max
+    return "".join(cut_line(paths, level, length, along_feed, upm)
+                   for level in sorted(set(levels)))
+
+
+def cut_line(paths: list[list[tuple[float, float]]], level: float, length: int,
+             along_feed: bool, upm: float) -> str:
+    """One line across the frame, interrupted wherever the design is."""
     blocked = []
-    for path in cut_paths(text):
-        if not along_feed:
-            path = [(y, x) for x, y in path]
+    for path in paths:
         blocked += blocked_ranges(path, level, LINE_GAP_MM * upm,
                                   CLOSED_TOLERANCE_MM * upm)
-
     pieces = []
     free_from = 0.0
     for start, end in sorted(blocked) + [(length, length)]:
@@ -192,9 +242,23 @@ def weeding_line(text: str, x_max: int, y_max: int, upm: float) -> str:
     return "".join(f"PU{at},{a};PD{at},{b};" for a, b in pieces)
 
 
-def add_frame(text: str, x_max: int, y_max: int, line: str = "") -> str:
+def parse_lines(value: str) -> str | list[float]:
+    if value in (LINE_MIDDLE, LINE_GAPS):
+        return value
+    try:
+        shares = [float(part) for part in value.split(",")]
+    except ValueError:
+        shares = []
+    if not shares or not all(0 < share < 100 for share in shares):
+        raise argparse.ArgumentTypeError(
+            f"'{value}' is neither {LINE_MIDDLE}, {LINE_GAPS} nor a list of "
+            "percentages between 0 and 100, like 33,66")
+    return shares
+
+
+def add_frame(text: str, x_max: int, y_max: int, lines: str = "") -> str:
     """Append a rectangle around the job. Cut last, so the vinyl stays put."""
-    frame = f"{line}PU0,0;PD{x_max},0,{x_max},{y_max},0,{y_max},0,0;"
+    frame = f"{lines}PU0,0;PD{x_max},0,{x_max},{y_max},0,{y_max},0,0;"
     end = TRAILER.search(text).start()
     return text[:end] + frame + text[end:]
 
@@ -265,9 +329,12 @@ def main() -> int:
     ap.add_argument("-f", "--frame", type=float, metavar="MM",
                     help="cut a weeding frame this many mm around the design. "
                          "It adds to the size set by --fit-width")
-    ap.add_argument("--frame-line", action="store_true",
-                    help="also cut a line through the middle of the weeding "
-                         "frame, leaving out the design")
+    ap.add_argument("--frame-lines", type=parse_lines, metavar="WHERE",
+                    help="also divide the weeding frame by lines that leave out "
+                         f"the design. '{LINE_MIDDLE}': one through the middle. "
+                         f"'{LINE_GAPS}': between the rows of the design. Or "
+                         "positions in percent from the top of the design, "
+                         "like 33,66")
     ap.add_argument("--check", action="store_true",
                     help="only check that finished HPGL fits the cutting "
                          "width, write nothing")
@@ -313,8 +380,8 @@ def main() -> int:
         print("x --frame needs a distance above 0 mm.", file=sys.stderr)
         return 2
 
-    if args.frame_line and args.frame is None:
-        print("x --frame-line needs a weeding frame, set one with --frame.",
+    if args.frame_lines and args.frame is None:
+        print("x --frame-lines needs a weeding frame, set one with --frame.",
               file=sys.stderr)
         return 2
 
@@ -348,10 +415,13 @@ def main() -> int:
     if args.frame:
         margin = round(args.frame * upm)
         out, st = transform(text, args.rotate, args.mirror, factor, margin)
-        line = ""
-        if args.frame_line:
-            line = weeding_line(out, st["x_max"], st["y_max"], upm)
-        out = add_frame(out, st["x_max"], st["y_max"], line)
+        lines = ""
+        if args.frame_lines:
+            top_x, top_y = rotate(0, -1, args.rotate)
+            top = (top_x, top_y if args.mirror else -top_y)
+            lines = weeding_lines(out, st["x_max"], st["y_max"], upm,
+                                  args.frame_lines, top)
+        out = add_frame(out, st["x_max"], st["y_max"], lines)
         print(f"-> Weeding frame {args.frame:g} mm around the design, "
               "included in the size below", file=sys.stderr)
 

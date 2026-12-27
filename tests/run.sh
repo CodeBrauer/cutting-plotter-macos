@@ -24,9 +24,13 @@ f-speed-no-precut|mirror-test-f.svg|-v 30 -P
 f-frame-5mm|mirror-test-f.svg|-f 5
 f-frame-mirror-60mm|mirror-test-f.svg|-f 5 -m -w 60
 f-area-test|mirror-test-f.svg|-f 5 -a
-f-frame-line|mirror-test-f.svg|-f 5 -x
+f-frame-line|mirror-test-f.svg|-f 5 -x middle
+rows-gaps|text-rows.svg|-r 270 -f 5 -x gaps
+rows-gaps-rotate-0-mirror|text-rows.svg|-r 0 -m -f 5 -x gaps
+rows-custom|text-rows.svg|-r 270 -f 5 -x 20,75
+rows-custom-rotate-90|text-rows.svg|-r 90 -f 5 -x 20,75
 merged-shapes|overlapping-shapes.svg|-u
-merged-frame-line|overlapping-shapes.svg|-u -f 5 -x"
+merged-frame-line|overlapping-shapes.svg|-u -f 5 -x middle"
 
 TMP="$(mktemp -d -t plottest)"
 trap 'rm -rf "$TMP"' EXIT
@@ -68,7 +72,9 @@ frame makes it too wide|1|no|$F|-w 625 -f 5
 too wide is refused|1|no|$F|-w 700
 too wide is written with -O|3|yes|$F|-w 700 -O
 frame of 0 mm is refused|2|no|$F|-f 0
-frame line without a frame is refused|2|no|$F|-x
+frame line without a frame is refused|2|no|$F|-x middle
+frame line outside the frame is refused|2|no|$F|-f 5 -x 50,100
+unknown frame line is refused|2|no|$F|-f 5 -x diagonal
 merging a design without paths|1|no|$TMP/text.svg|-u
 finished HPGL that fits|0|yes|$TMP/fits.hpgl|
 finished HPGL too wide|1|no|$TMP/wide.hpgl|

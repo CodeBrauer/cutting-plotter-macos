@@ -151,18 +151,18 @@ describe("options for ./plot", () => {
         speed: 30,
         precut: false,
         frameMm: 5,
-        frameLine: true,
+        frameLines: { mode: "custom", positions: [20, 75] },
         mergeShapes: true,
         materialWidthMm: 305,
       }),
     ).toEqual([
       "-O", "-o", "job.hpgl", "-W", "305", "-r", "0",
-      "-w", "600", "-s", "0", "-m", "-v", "30", "-P", "-u", "-f", "5", "-x",
+      "-w", "600", "-s", "0", "-m", "-v", "30", "-P", "-u", "-f", "5", "-x", "20,75",
     ]);
   });
 
   it("ignores the line without a frame, which plot would refuse", () => {
-    expect(build({ frameLine: true })).not.toContain("-x");
+    expect(build({ frameLines: { mode: "gaps" } })).not.toContain("-x");
   });
 
   it("passes the source DPI on", () => {
@@ -180,6 +180,8 @@ describe("options for ./plot", () => {
     ["frame 0", { frameMm: 0 }],
     ["material width NaN", { materialWidthMm: Number.NaN }],
     ["infinite tolerance", { simplifyMm: Number.POSITIVE_INFINITY }],
+    ["line at the edge", { frameMm: 5, frameLines: { mode: "custom", positions: [50, 100] } }],
+    ["no lines", { frameMm: 5, frameLines: { mode: "custom", positions: [] } }],
     ["negative tolerance", { simplifyMm: -0.1 }],
   ])("rejects %s", (_, changes) => {
     expect(() => build(changes)).toThrow(RangeError);

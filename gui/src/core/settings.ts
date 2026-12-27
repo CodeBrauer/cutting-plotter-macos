@@ -6,6 +6,12 @@ export type SizeSetting =
   | { mode: "source-dpi"; dpi: number }
   | { mode: "fit-width"; widthMm: number };
 
+/** Lines that divide the weeding frame. Positions are percentages from the top of the design. */
+export type FrameLines =
+  | { mode: "middle" }
+  | { mode: "gaps" }
+  | { mode: "custom"; positions: number[] };
+
 export interface JobSettings {
   turn: Turn;
   mirror: boolean;
@@ -17,8 +23,8 @@ export interface JobSettings {
   precut: boolean;
   /** null cuts no weeding frame. */
   frameMm: number | null;
-  /** Halves the weeding frame. Only has an effect with a frame. */
-  frameLine: boolean;
+  /** Only has an effect with a frame. null leaves it undivided. */
+  frameLines: FrameLines | null;
   /** Cuts overlapping shapes as one. */
   mergeShapes: boolean;
   materialWidthMm: number;
@@ -36,7 +42,7 @@ export function defaultSettings(materialWidthMm: number): JobSettings {
     speed: null,
     precut: true,
     frameMm: null,
-    frameLine: false,
+    frameLines: null,
     mergeShapes: false,
     materialWidthMm,
   };
@@ -60,6 +66,14 @@ function sizeOptions(size: SizeSetting): string[] {
   }
 }
 
+function frameLineOption(lines: FrameLines): string {
+  if (lines.mode !== "custom") return lines.mode;
+  if (lines.positions.length === 0 || !lines.positions.every((p) => p > 0 && p < 100)) {
+    throw new RangeError("Lines must be between 0 and 100 %");
+  }
+  return lines.positions.join(",");
+}
+
 /** Options that build a job file. They always contain -o, so nothing is sent. */
 export function buildOptions(settings: JobSettings, outputPath: string): string[] {
   if (!outputPath) throw new Error("An output path is required");
@@ -78,7 +92,7 @@ export function buildOptions(settings: JobSettings, outputPath: string): string[
   if (settings.mergeShapes) options.push("-u");
   if (settings.frameMm !== null) {
     options.push("-f", positive("Weeding frame", settings.frameMm));
-    if (settings.frameLine) options.push("-x");
+    if (settings.frameLines) options.push("-x", frameLineOption(settings.frameLines));
   }
   return options;
 }

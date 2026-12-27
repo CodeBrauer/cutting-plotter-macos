@@ -2,11 +2,12 @@ import * as backend from "./backend";
 import { jobSize, parseHpgl, type Segment } from "./core/hpgl";
 import { TURNS, type Turn } from "./core/material";
 import { parseProfile, type MachineProfile } from "./core/profile";
-import { buildOptions, PLOT_EXIT, type JobSettings, type SizeSetting } from "./core/settings";
+import { buildOptions, PLOT_EXIT, type FrameLines, type JobSettings, type SizeSetting } from "./core/settings";
 import { findUnsupported, hasPhysicalSize } from "./core/svg";
 import { initInfoBubbles } from "./info";
+import { initLineEditor } from "./line-editor";
 import { initPlayer } from "./player";
-import { drawPreview, formatMm, type ShowMoment, type Zoom } from "./preview";
+import { drawPreview, formatMm, type Preview, type Zoom } from "./preview";
 import { initSending } from "./send";
 
 const REBUILD_DELAY_MS = 250;
@@ -30,8 +31,9 @@ let segments: Segment[] = [];
 let sendable: string | null = null;
 let jobChanged = () => {};
 let zoom: Zoom = "roll";
-let showMoment: ShowMoment = () => {};
-const player = initPlayer(() => showMoment(player.current()));
+let view: Preview | null = null;
+const player = initPlayer(() => view?.showMoment(player.current()));
+const lineEditor = initLineEditor(() => settingsChanged());
 
 function setSegments(next: Segment[]): void {
   segments = next;
@@ -54,6 +56,18 @@ function readSize(): SizeSetting {
 
 const readTurn = (): Turn => TURNS.find((turn) => String(turn) === choice("rotation")) ?? 0;
 
+function readFrameLines(): FrameLines | null {
+  if (!field("frame-on").checked || !field("lines-on").checked) return null;
+  switch (choice("lines")) {
+    case "gaps":
+      return { mode: "gaps" };
+    case "custom":
+      return { mode: "custom", positions: lineEditor.positions() };
+    default:
+      return { mode: "middle" };
+  }
+}
+
 function readSettings(): JobSettings {
   return {
     turn: readTurn(),
@@ -63,7 +77,7 @@ function readSettings(): JobSettings {
     speed: field("speed-on").checked ? field("speed").valueAsNumber : null,
     precut: field("precut").checked,
     frameMm: field("frame-on").checked ? field("frame").valueAsNumber : null,
-    frameLine: field("frame-line").checked,
+    frameLines: readFrameLines(),
     mergeShapes: field("merge").checked,
     materialWidthMm: field("material").valueAsNumber,
   };
@@ -109,7 +123,10 @@ function syncFields(): void {
   field("width").disabled = size !== "fit-width";
   field("dpi").disabled = size !== "source-dpi";
   field("frame").disabled = !field("frame-on").checked;
-  field("frame-line").disabled = !field("frame-on").checked;
+  field("lines-on").disabled = !field("frame-on").checked;
+  const lines = readFrameLines();
+  element<HTMLElement>("line-options").hidden = lines === null;
+  element<HTMLElement>("custom-lines").hidden = lines?.mode !== "custom";
   field("speed").disabled = !field("speed-on").checked;
 }
 
@@ -127,8 +144,8 @@ function show(status: string, notices: Notice[] = []): void {
 
 function redraw(): void {
   if (profile) {
-    showMoment = drawPreview(preview, segments, profile, usableWidth(), zoom);
-    showMoment(player.current());
+    view = drawPreview(preview, segments, profile, usableWidth(), zoom);
+    view.showMoment(player.current());
   }
   element<HTMLElement>("empty").hidden = design !== null;
   element<HTMLElement>("remove").hidden = design === null;
@@ -225,6 +242,15 @@ function scheduleBuild(): void {
   timer = setTimeout(() => void buildLatest(), REBUILD_DELAY_MS);
 }
 
+function settingsChanged(): void {
+  syncFields();
+  scheduleBuild();
+  if (!design) redraw();
+  // Follows the sliders at once, the finished job replaces it.
+  const lines = readFrameLines();
+  if (lines?.mode === "custom") view?.showLines(lines.positions, readTurn());
+}
+
 function removeDesign(): void {
   revision += 1;
   design = null;
@@ -316,11 +342,7 @@ async function start(): Promise<void> {
   }
 
   form.addEventListener("submit", (event) => event.preventDefault());
-  form.addEventListener("input", () => {
-    syncFields();
-    scheduleBuild();
-    if (!design) redraw();
-  });
+  form.addEventListener("input", settingsChanged);
   element<HTMLButtonElement>("open").addEventListener("click", () => void chooseDesign());
   window.addEventListener("keydown", (event) => {
     if (element<HTMLDialogElement>("confirm").open) return;
