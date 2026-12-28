@@ -5,8 +5,13 @@ SignMaster (Windows only). The SK-870L shares the same manual and firmware.
 
 - [Product page (EN/EU)](https://eur.vevor.com/vinyl-cutter-c_11151/vevor-vinyl-cutter-machine-cutting-plotter-28in-bluetooth-signmaster-kit-bundle-p_010958201479)
 - [Produktseite (DE)](https://www.vevor.de/schneideplotter-c_11151/vevor-schneideplotter-plottermaschine-630mm-folienschneider-signmaster-software-p_010958201479)
-- [Manufacturer's manual](manual/vevor-sk720l-sk870l-manual-en.pdf) (SK-720L + SK-870L,
-  English section, 20 pages)
+- [Manufacturer's manual, SK-720L to SK-1350L](manual/vevor-sk720l-sk870l-sk1350l-manual-en.pdf)
+  (English, 20 pages): technical data, panel menus, blade holder
+- [Manufacturer's manual, SK-720L and SK-870L](manual/vevor-sk720l-sk870l-manual-en.pdf)
+  (English section, 20 pages)
+
+The manuals disagree on the cutting width: 600 mm in the first, 630 mm in the
+second. The blade does not reach 630 mm, so the profile uses 600 mm.
 
 ## USB identity
 
@@ -79,14 +84,18 @@ sit — verified with the preview.
 
 ## Machine-side settings
 
-Blade pressure (10–500 g) and blade offset are set on the machine's control
-panel. There is no HPGL command for either, so software cannot change them.
-Rounded or overcut corners mean the blade offset needs adjusting, typically to
-0.25 mm.
+Blade pressure (20–500 g) is set on the machine's control panel. There is no HPGL
+command for it, so software cannot change it. How far the blade sticks out is set
+on the blade holder: it should cut the vinyl but not the backing paper.
 
-Speed (10–800 mm/s) can be set from software with `VS`, which `plot -v N` emits.
-The unit `VS` expects is not documented for this machine — set a value and
-compare against the panel before relying on it.
+The manual describes no setting for the drag-knife offset, the distance between the
+blade tip and its axis, and `plot` does not compensate for it. `PointX` and
+`PointY` in the menu are the X and Y offsets of the two blade holders. Their values
+are far too large for a drag-knife offset, so leave them alone.
+
+Speed (20–600 mm/s, or up to 800 mm/s in the other manual) can be set from software
+with `VS`, which `plot -v N` emits. The unit `VS` expects is not documented for
+this machine — set a value and compare against the panel before relying on it.
 
 Each job starts with `PU0,0;PD1,1;PU0,0;`, a hairline cut at the origin that
 turns the drag knife into the direction of travel before real cutting starts.

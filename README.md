@@ -65,7 +65,7 @@ On the command line:
 ./plot tests/mirror-test-f.svg       # cut
 ```
 
-Blade pressure and blade offset are set on the plotter, not in software.
+Blade pressure is set on the plotter, blade depth on the blade holder.
 
 ## Prepare your design
 

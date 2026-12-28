@@ -44,11 +44,13 @@ Try a direct port rather than a hub.
 both axes. If both are off by the same factor, adjust `UNITS_PER_MM` in the
 machine's `profile.env`.
 
-**Corners rounded or overcut.** Not a software problem — that is the blade offset,
-set on the machine (typically 0.25 mm).
+**Corners rounded.** The tip of a drag knife trails behind its axis, and `plot` does
+not compensate for that. Check that the blade is sharp, turns freely in its holder
+and does not stick out too far, and try a lower speed.
 
-**Cut too deep or too shallow.** Blade pressure and blade offset are set **on
-the machine**; there is no HPGL command for either on this family of cutters.
+**Cut too deep or too shallow.** Blade pressure is set **on the machine**; there
+is no HPGL command for it on this family of cutters. How far the blade sticks out is
+set on the blade holder.
 Start low on new material and increase until the vinyl is cut through but the
 backing paper is untouched.
 
