@@ -61,17 +61,17 @@ while IFS='|' read -r name design opts; do
 done <<< "$CASES"
 
 # Finished HPGL, as other software might write it.
-echo "IN;PU0,0;PD100,25200;PU;" > "$TMP/fits.hpgl"
-echo "IN;PU0,0;PD100,25201;PU;" > "$TMP/wide.hpgl"
-echo "IN;PU;PA100,25201;PD;PA0,0;PU;" > "$TMP/wide-pa.hpgl"
+echo "IN;PU0,0;PD100,24000;PU;" > "$TMP/fits.hpgl"
+echo "IN;PU0,0;PD100,24001;PU;" > "$TMP/wide.hpgl"
+echo "IN;PU;PA100,24001;PD;PA0,0;PU;" > "$TMP/wide-pa.hpgl"
 echo "IN;PU0,-10000;PD100,20000;PU;" > "$TMP/wide-negative.hpgl"
 F="tests/mirror-test-f.svg"
 echo '<svg xmlns="http://www.w3.org/2000/svg"><text y="20">Hi</text></svg>' > "$TMP/text.svg"
 
 # name | expected exit code | output file expected | input | plot options
 # The queue does not exist, so a broken check cannot reach a plotter.
-LIMITS="fits exactly with frame|0|yes|$F|-w 620 -f 5
-frame makes it too wide|1|no|$F|-w 625 -f 5
+LIMITS="fits exactly with frame|0|yes|$F|-w 590 -f 5
+frame makes it too wide|1|no|$F|-w 595 -f 5
 too wide is refused|1|no|$F|-w 700
 too wide is written with -O|3|yes|$F|-w 700 -O
 frame of 0 mm is refused|2|no|$F|-f 0

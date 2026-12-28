@@ -6,7 +6,7 @@ Drive a USB vinyl cutting plotter from your Mac with free, open-source tools.
 ![The app shows a design at its real size on the material, below the plotter](docs/app.jpg)
 
 Open an SVG, see how it will lie on the vinyl, cut. As a Mac app or on the
-command line. Verified on a **VEVOR SK-720L** (630 mm / 24.8" cutting width);
+command line. Verified on a **VEVOR SK-720L** (600 mm / 23.6" cutting width);
 [other HPGL cutters](#supported-machines) are likely to work.
 
 > **These plotters are not serial devices**, even though the USB chip says
@@ -93,8 +93,8 @@ Jobs that are too wide are refused before anything is sent.
 
 | Machine | Cutting width | Status |
 |---|---|---|
-| [VEVOR SK-720L](devices/vevor-sk720l) | 630 mm / 24.8" | Verified on hardware |
-| VEVOR SK-870L | 870 mm | Same manual and firmware, untested |
+| [VEVOR SK-720L](devices/vevor-sk720l) | 600 mm / 23.6" | Verified on hardware |
+| VEVOR SK-870L | 750 mm | Same manual and firmware, untested |
 
 The same cutter is sold under many names (SK-720, KH-720, KI-720, D-720 and
 others). Roland-compatible machines such as Redsail, Saga, Creation or PCUT use

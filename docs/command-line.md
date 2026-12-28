@@ -95,7 +95,7 @@ end stop should fail on your computer, not in your material.
 
 ## Only one axis is limited
 
-This is a roll-fed machine, so the **630 mm is the carriage travel, not a page
+This is a roll-fed machine, so the **600 mm is the carriage travel, not a page
 size**. In the feed direction you are limited by the roll, not the plotter —
 two-metre banners are ordinary work. The length is only checked if you give one
 with `-L`.

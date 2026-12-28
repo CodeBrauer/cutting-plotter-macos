@@ -127,7 +127,7 @@ describe("machine profile", () => {
       deviceName: "VEVOR SK-720L",
       cupsQueue: "VEVOR_SK720L",
       unitsPerMm: 40,
-      cuttingWidthMm: 630,
+      cuttingWidthMm: 600,
       usbVendorId: 0x1a86,
       usbProductId: 0x5750,
     });
@@ -142,11 +142,11 @@ describe("machine profile", () => {
 });
 
 describe("options for ./plot", () => {
-  const base = defaultSettings(630);
+  const base = defaultSettings(600);
   const build = (changes: Partial<JobSettings>) => buildOptions({ ...base, ...changes }, "job.hpgl");
 
   it("builds a file with the defaults", () => {
-    expect(build({})).toEqual(["-O", "-o", "job.hpgl", "-W", "630", "-r", "270", "-R", "0", "-F", "0", "-s", "0.05mm"]);
+    expect(build({})).toEqual(["-O", "-o", "job.hpgl", "-W", "600", "-r", "270", "-R", "0", "-F", "0", "-s", "0.05mm"]);
   });
 
   it("passes every setting on", () => {
@@ -202,7 +202,7 @@ describe("options for ./plot", () => {
 });
 
 describe("summary before cutting", () => {
-  const MACHINE_WIDTH = 630;
+  const MACHINE_WIDTH = 600;
   const changes = (settings: Partial<JobSettings>) =>
     describeChanges({ ...defaultSettings(MACHINE_WIDTH), ...settings }, MACHINE_WIDTH);
 

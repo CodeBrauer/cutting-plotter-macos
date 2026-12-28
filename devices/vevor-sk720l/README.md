@@ -1,6 +1,6 @@
 # VEVOR SK-720L
 
-28" / 720 mm roll-fed vinyl cutting plotter, 630 mm cutting width. Sold with
+28" / 720 mm roll-fed vinyl cutting plotter, 600 mm cutting width. Sold with
 SignMaster (Windows only). The SK-870L shares the same manual and firmware.
 
 - [Product page (EN/EU)](https://eur.vevor.com/vinyl-cutter-c_11151/vevor-vinyl-cutter-machine-cutting-plotter-28in-bluetooth-signmaster-kit-bundle-p_010958201479)
@@ -30,7 +30,7 @@ shipped.
 |---|---|
 | Origin | carriage fully to the right; set on the machine |
 | **X** | material feed |
-| **Y** | carriage across the roll, 0 = right, growing **to the left**, max 25200 = 630 mm |
+| **Y** | carriage across the roll, 0 = right, growing **to the left**, max 24000 = 600 mm |
 | Scale | 1016 dpi = **40 units/mm**, 1 unit = 0.025 mm |
 
 ## Quirk: `PR;` is ignored

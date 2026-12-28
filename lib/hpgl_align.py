@@ -18,7 +18,7 @@ import re
 import sys
 
 DEFAULT_UNITS_PER_MM = 40.0   # 1016 dpi
-DEFAULT_MAX_CROSSFEED = 25200  # 630 mm at 40 units/mm
+DEFAULT_MAX_CROSSFEED = 24000  # 600 mm at 40 units/mm
 SVG_USER_UNIT_DPI = 96.0      # what an SVG without physical units implies
 
 # A drag knife trails behind the carriage and points wherever the last cut left

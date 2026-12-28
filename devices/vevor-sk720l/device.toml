@@ -15,7 +15,7 @@ plotter_unit_length = "0.025mm"   # 1016 dpi = 40 units/mm
 pen_count = 1
 
 # The "paper" here is not a sheet -- this is a roll-fed machine. Only the
-# carriage axis is limited (630 mm), and hpgl_align.py enforces that. The feed
+# carriage axis is limited (600 mm), and hpgl_align.py enforces that. The feed
 # direction is limited by the roll, not the machine: 2 m banners are routine.
 #
 # These numbers must therefore be far larger than any realistic job. vpype
