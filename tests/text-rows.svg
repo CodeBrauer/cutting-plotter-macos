@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Three rows of blocks standing in for text, to test dividing the frame with -x. All sizes in mm. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="80mm" height="60mm" viewBox="0 0 80 60">
+  <!-- Row 1 with a dot above a letter, 3 mm apart: not a gap between rows. -->
+  <path d="M10,0h4v3h-4z M5,6h15v9h-15z M25,6h30v9h-30z"/>
+  <!-- Row 2, 10 mm below row 1. -->
+  <path d="M0,25h35v12h-35z M45,25h35v12h-35z"/>
+  <!-- Row 3, 11 mm below row 2. -->
+  <path d="M30,48h20v12h-20z"/>
+</svg>

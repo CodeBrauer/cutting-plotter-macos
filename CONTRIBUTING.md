@@ -35,6 +35,7 @@ Edit `profile.env`:
 | `DEVICE_NAME` | Human-readable name shown in messages |
 | `CUPS_QUEUE` | Queue name `setup.sh` creates |
 | `USB_URI_MATCH` | Substring to find it in `lpinfo -v` |
+| `USB_VENDOR_ID`, `USB_PRODUCT_ID` | USB identity, shows the GUI whether the machine is connected |
 | `VPYPE_DEVICE` | Section name inside `device.toml` |
 | `UNITS_PER_MM` | Plotter units per millimetre (often 40 = 1016 dpi) |
 | `MAX_CROSSFEED_UNITS` | Cutting width × `UNITS_PER_MM` |
@@ -97,6 +98,39 @@ Worth testing explicitly when you add a machine:
 - **Different resolution** — not every machine is 1016 dpi.
 - **Silently clipped jobs** — see the trap above; long designs cut short with
   no error at all.
+
+## Tests
+
+```bash
+./tests/run.sh
+```
+
+Converts the test designs with various options and compares the HPGL byte for
+byte with `tests/fixtures/`. Nothing is sent to a plotter. The fixtures were
+built with vpype 1.15.0; another version may order or round paths differently.
+
+If a change is meant to alter the output, check it with `./plot -n -p` first, then
+rebuild the affected fixture with `./plot -o`.
+
+## GUI
+
+The app in `gui/` is built with [Tauri](https://tauri.app) and runs the `plot`
+script it bundles, so there is only one implementation of the conversion. Node,
+pnpm and Rust versions are pinned in `mise.toml`.
+
+```bash
+cd gui
+pnpm install
+pnpm tauri dev      # run the app
+pnpm test           # core logic, against the same fixtures as the CLI
+pnpm typecheck
+(cd src-tauri && cargo test)
+pnpm tauri build    # app and disk image in src-tauri/target/release/bundle/
+```
+
+- `src/core/`: plain TypeScript without any Tauri calls
+- `src/backend.ts`, `src/app-menu.ts`: the only modules that talk to Tauri
+- `src-tauri/`: runs `plot` and reads files, no plotter logic
 
 ## Code style
 

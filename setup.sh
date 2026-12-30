@@ -1,41 +1,37 @@
 #!/usr/bin/env bash
-# setup.sh -- create the CUPS raw queue for a USB cutting plotter on macOS.
+# setup.sh -- install what is missing and create the print queue for the plotter.
 #
 #   ./setup.sh                  set up the only machine in devices/
 #   ./setup.sh -d vevor-sk720l  set up a specific one
 #   ./setup.sh -l               just list USB devices CUPS can see
 #
-# No driver, kext or system extension is installed. These plotters present
-# themselves as USB printer-class devices, which macOS supports natively.
+# Asks before it installs anything, and skips what is already there. No driver,
+# kext or system extension is involved: these plotters present themselves as USB
+# printer-class devices, which macOS supports natively.
 set -euo pipefail
 
 DEVICE="${PLOTTER_DEVICE:-}"
 LIST_ONLY=0
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# uv and pipx install to ~/.local/bin, which a fresh shell may not know yet.
+export PATH="$HOME/.local/bin:$PATH:/usr/sbin"
 
 while getopts ":d:lh" opt; do
   case "$opt" in
     d) DEVICE="$OPTARG" ;;
     l) LIST_ONLY=1 ;;
-    h) sed -n '2,8p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    h) sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     \?) echo "Unknown option: -$OPTARG" >&2; exit 1 ;;
   esac
 done
 
-echo "== USB devices visible to CUPS =="
-USB_LIST="$(/usr/sbin/lpinfo -v 2>/dev/null | grep '^direct usb://' || true)"
-if [ -z "$USB_LIST" ]; then
-  echo "  (none)"
-  echo
-  echo "The plotter is not visible. Check that it is powered on and connected," >&2
-  echo "then confirm macOS sees the hardware at all:" >&2
-  echo "  ioreg -rc IOUSBHostDevice -w0 | grep -i 'USB Product Name'" >&2
-  exit 1
-fi
-echo "$USB_LIST" | sed 's/^/  /'
-echo
+usb_devices() { lpinfo -v 2>/dev/null | grep '^direct usb://' || true; }
 
-[ "$LIST_ONLY" -eq 1 ] && exit 0
+if [ "$LIST_ONLY" -eq 1 ]; then
+  USB_LIST="$(usb_devices)"
+  echo "${USB_LIST:-No USB printers or plotters visible to CUPS.}"
+  exit 0
+fi
 
 # Pick the machine profile.
 if [ -z "$DEVICE" ]; then
@@ -57,32 +53,66 @@ PROFILE="$DIR/devices/$DEVICE/profile.env"
 # shellcheck source=/dev/null
 source "$PROFILE"
 
-echo "== Machine: $DEVICE_NAME =="
-
-URI="$(echo "$USB_LIST" | grep -i "$USB_URI_MATCH" | head -1 | awk '{print $2}' || true)"
-if [ -z "$URI" ]; then
-  echo "Error: no USB device matching '$USB_URI_MATCH' found." >&2
-  echo "If your machine appears in the list above under a different name," >&2
-  echo "adjust USB_URI_MATCH in $PROFILE." >&2
+# Python. /usr/bin/python3 always exists, but only works with Apple's tools.
+if [ "$(command -v python3)" = /usr/bin/python3 ] && ! xcode-select -p >/dev/null 2>&1; then
+  echo "Python is missing. It comes with Apple's command line tools."
+  xcode-select --install
+  echo "Confirm the installation in the window that opened, then run this setup again."
   exit 1
 fi
-echo "  URI:   $URI"
-echo "  Queue: $CUPS_QUEUE"
-echo
+echo "✓ Python"
 
-if lpstat -p "$CUPS_QUEUE" >/dev/null 2>&1; then
-  echo "Queue '$CUPS_QUEUE' already exists, updating its URI."
+# vpype
+vpype_install_command() {
+  if command -v uv >/dev/null; then
+    echo "uv tool install vpype"
+  elif command -v pipx >/dev/null; then
+    echo "pipx install vpype"
+  elif command -v brew >/dev/null; then
+    echo "brew install uv && uv tool install vpype"
+  else
+    echo "curl -LsSf https://astral.sh/uv/install.sh | sh && uv tool install vpype"
+  fi
+}
+
+if ! command -v vpype >/dev/null; then
+  INSTALL="$(vpype_install_command)"
+  echo "vpype is missing. It converts the designs. This installs it:"
+  echo "  $INSTALL"
+  ANSWER=n
+  read -r -p "Run it now? [Y/n] " ANSWER || ANSWER=n
+  case "$ANSWER" in
+    ""|[yY]*) bash -o pipefail -c "$INSTALL" ;;
+    *) echo "Nothing installed. Run this setup again when you are ready."; exit 1 ;;
+  esac
+  hash -r
+  command -v vpype >/dev/null || { echo "Error: vpype is still missing." >&2; exit 1; }
 fi
+echo "✓ vpype"
 
-# A raw queue passes HPGL through untouched. No PPD, no driver.
-lpadmin -p "$CUPS_QUEUE" -E -v "$URI" \
-  -D "$DEVICE_NAME (HPGL raw)" \
-  -o printer-is-shared=false
+# Print queue
+USB_LIST="$(usb_devices)"
+URI="$(echo "$USB_LIST" | grep -i "$USB_URI_MATCH" | head -1 | awk '{print $2}' || true)"
+if [ -n "$URI" ]; then
+  # A raw queue passes HPGL through untouched. No PPD, no driver.
+  lpadmin -p "$CUPS_QUEUE" -E -v "$URI" \
+    -D "$DEVICE_NAME (HPGL raw)" \
+    -o printer-is-shared=false
+elif ! lpstat -p "$CUPS_QUEUE" >/dev/null 2>&1; then
+  echo "The $DEVICE_NAME is not connected. Switch it on, plug in the USB cable and" >&2
+  echo "run this setup again." >&2
+  if [ -n "$USB_LIST" ]; then
+    echo "Other USB devices found, in case yours reports a different name:" >&2
+    echo "$USB_LIST" | sed 's/^/  /' >&2
+  fi
+  exit 1
+fi
+echo "✓ Print queue $CUPS_QUEUE"
 
-echo "✓ Queue ready:"
-lpstat -p "$CUPS_QUEUE"
 echo
-echo "Next: verify the axes before cutting anything."
-echo "  ./plot tests/axis-y-crossfeed.hpgl   # carriage moves 100 mm across"
-echo "  ./plot tests/axis-x-feed.hpgl        # rollers feed 100 mm"
-echo "Both keep the blade up, so you can run them without material loaded."
+echo "All set."
+if [ -d "$DIR/tests" ]; then
+  echo "Check the axes before cutting anything. Both tests keep the blade up:"
+  echo "  ./plot tests/axis-y-crossfeed.hpgl   # carriage moves 100 mm across"
+  echo "  ./plot tests/axis-x-feed.hpgl        # rollers feed 100 mm"
+fi

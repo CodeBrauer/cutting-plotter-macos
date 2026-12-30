@@ -3,20 +3,41 @@
 #
 #   ./plot design.svg           convert, align and cut
 #   ./plot -n design.svg        dry run: build and show it, send nothing
+#   ./plot -o job.hpgl in.svg   build job.hpgl, send nothing
 #   ./plot -r 270 design.svg    different rotation (0/90/180/270)
 #   ./plot -w 600 design.svg    scale to 600 mm across the roll
 #   ./plot -D 300 design.svg    SVG has no physical size, authored at 300 dpi
 #   ./plot -p design.svg        write preview.svg showing what lands on the vinyl
 #   ./plot -s 0 design.svg      keep every point (default simplifies to 0.05mm)
 #   ./plot -v 30 design.svg     set cutting speed via VS
+#   ./plot -f 5 design.svg      cut a weeding frame 5 mm around the design
+#   ./plot -f 5 -x gaps in.svg  and divide it between the rows of text
+#                               (or: middle, or percentages like 33,66)
+#   ./plot -u design.svg        unite overlapping shapes into one outline
+#   ./plot -W 300 design.svg    refuse jobs wider than the 300 mm material
+#   ./plot -L 210 design.svg    refuse jobs longer than the 210 mm sheet
+#   ./plot -R 10 -F 50 in.svg   start 10 mm from the right, 50 mm from the front
+#   ./plot -a design.svg        area test: trace the outline with the blade up
 #   ./plot -P design.svg        skip the blade-alignment cut at the origin
 #   ./plot -m design.svg        mirrored, e.g. for heat transfer vinyl
 #   ./plot -d vevor-sk720l …    pick a machine from devices/
+#   ./plot -O -o job.hpgl …     write the job even if it does not fit, then exit 3
 #   ./plot ready.hpgl           send existing HPGL unchanged
 #
 set -euo pipefail
 
 DRYRUN=0
+OUTFILE=""
+ALLOW_OVERSIZE=""
+EXIT_OVERSIZE=3   # same value as in lib/hpgl_align.py
+ALIGN_STATUS=0
+FRAME=""
+FRAME_LINES=""
+MERGE=0
+MATERIAL=""
+LENGTH=""
+OFFSETS=""
+AREA_TEST=0
 MIRROR=""
 ROTATE=""
 FITWIDTH=""
@@ -34,11 +55,23 @@ QUEUE_OVERRIDE=""
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export PATH="$HOME/.local/bin:$PATH"
 
-usage() { sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
-while getopts ":nmpPr:w:D:s:v:d:q:h" opt; do
+while getopts ":nmpPOauo:x:f:W:L:R:F:r:w:D:s:v:d:q:h" opt; do
   case "$opt" in
     n) DRYRUN=1 ;;
+    o) OUTFILE="$OPTARG"
+       # An empty name must not fall through to sending the job.
+       [ -n "$OUTFILE" ] || { echo "Error: -o needs a file name." >&2; exit 1; } ;;
+    O) ALLOW_OVERSIZE="--allow-oversize" ;;
+    f) FRAME="--frame $OPTARG" ;;
+    x) FRAME_LINES="--frame-lines $OPTARG" ;;
+    u) MERGE=1 ;;
+    W) MATERIAL="--material-width $OPTARG" ;;
+    L) LENGTH="--material-length $OPTARG" ;;
+    R) OFFSETS="$OFFSETS --from-right $OPTARG" ;;
+    F) OFFSETS="$OFFSETS --from-front $OPTARG" ;;
+    a) AREA_TEST=1 ;;
     p) PREVIEW=1 ;;
     P) NOPRECUT="--no-precut" ;;
     v) VELOCITY="--velocity $OPTARG" ;;
@@ -54,6 +87,13 @@ while getopts ":nmpPr:w:D:s:v:d:q:h" opt; do
   esac
 done
 shift $((OPTIND - 1))
+
+# A job that does not fit can drive the carriage into the end stop, so it may be
+# written to a file for inspection but never sent.
+if [ -n "$ALLOW_OVERSIZE" ] && [ -z "$OUTFILE" ]; then
+  echo "Error: -O only works together with -o." >&2
+  exit 1
+fi
 
 [ $# -eq 1 ] || { echo "Error: expected exactly one input file." >&2; usage 1; }
 IN="$1"
@@ -85,15 +125,23 @@ source "$PROFILE"
 [ -n "$QUEUE_OVERRIDE" ] && CUPS_QUEUE="$QUEUE_OVERRIDE"
 [ -z "$ROTATE" ] && ROTATE="$DEFAULT_ROTATE"
 
+# Everything built here lands in this folder. HPGL may point at the user's own
+# file, so it is never removed by name.
+BUILD_DIR="$(mktemp -d -t plot)"
+trap 'rm -rf "${BUILD_DIR:?}"' EXIT
+
 if [[ "$IN" == *.hpgl ]]; then
   # Existing HPGL is left untouched -- otherwise the axis tests would be useless.
+  # Only the size is checked: too wide drives the carriage into the end stop.
   HPGL="$IN"
+  "$ALIGN" "$HPGL" --check $ALLOW_OVERSIZE $MATERIAL $LENGTH \
+    --units-per-mm "$UNITS_PER_MM" \
+    --max-crossfeed "$MAX_CROSSFEED_UNITS" || ALIGN_STATUS=$?
 else
   command -v vpype >/dev/null || {
-    echo "Error: vpype is missing. Install it with: uv tool install vpype" >&2; exit 1; }
-  RAW="$(mktemp -t plotraw).hpgl"
-  HPGL="$(mktemp -t plot).hpgl"
-  trap 'rm -f "$RAW" "$HPGL"' EXIT
+    echo "Error: vpype is missing. Install it with ./setup.sh" >&2; exit 1; }
+  RAW="$BUILD_DIR/raw.hpgl"
+  HPGL="$BUILD_DIR/job.hpgl"
 
   echo "-> Converting $(basename "$IN") for $DEVICE_NAME …"
   # linemerge joins nearly touching paths, linesort shortens the travel moves.
@@ -104,19 +152,45 @@ else
     *) SIMPLIFY_STEP="linesimplify --tolerance $SIMPLIFY" ;;
   esac
 
+  READ=(read "$IN")
+  if [ "$MERGE" -eq 1 ]; then
+    READ=(script "$DIR/lib/merge_shapes.py")
+    echo "-> Uniting overlapping shapes."
+  fi
+
+  # No bytecode cache: lib/ may be inside a signed app bundle.
   # shellcheck disable=SC2086
-  vpype -c "$CONFIG" \
-    read "$IN" \
+  PLOT_INPUT="$IN" PYTHONDONTWRITEBYTECODE=1 vpype -c "$CONFIG" \
+    "${READ[@]}" \
     linemerge --tolerance 0.1mm \
     $SIMPLIFY_STEP \
     linesort \
     write --device "$VPYPE_DEVICE" --page-size raw --absolute --quiet "$RAW" >/dev/null
 
+  # vpype writes no file at all when the design has no paths, and exits with 0.
+  [ -f "$RAW" ] || {
+    echo "Error: '$(basename "$IN")' contains no paths to cut." >&2
+    echo "       Convert text and symbols to curves before exporting." >&2
+    exit 1; }
+
   # Rotate the axes, align to the origin, verify the cutting width.
   "$ALIGN" "$RAW" -r "$ROTATE" $MIRROR $FITWIDTH $SRCDPI $VELOCITY $NOPRECUT \
+    $FRAME $FRAME_LINES $ALLOW_OVERSIZE $MATERIAL $LENGTH $OFFSETS \
     --units-per-mm "$UNITS_PER_MM" \
     --max-crossfeed "$MAX_CROSSFEED_UNITS" \
-    -o "$HPGL"
+    -o "$HPGL" || ALIGN_STATUS=$?
+fi
+
+case "$ALIGN_STATUS" in
+  0|"$EXIT_OVERSIZE") ;;
+  *) exit "$ALIGN_STATUS" ;;
+esac
+
+if [ "$AREA_TEST" -eq 1 ]; then
+  OUTLINE="$BUILD_DIR/outline.hpgl"
+  "$ALIGN" "$HPGL" --outline -o "$OUTLINE"
+  HPGL="$OUTLINE"
+  echo "-> Area test: tracing the outline with the blade up."
 fi
 
 if [ "$PREVIEW" -eq 1 ]; then
@@ -134,13 +208,20 @@ else
   echo "-> HPGL: ${BYTES} bytes, ${PENDOWN}x blade down"
 fi
 
+if [ -n "$OUTFILE" ]; then
+  cp "$HPGL" "$OUTFILE"
+  echo "-> Written to $OUTFILE, nothing sent."
+fi
+
 if [ "$DRYRUN" -eq 1 ]; then
   echo "-> Dry run, nothing sent. Contents:"
   echo
   fold -w 100 "$HPGL"
   echo
-  exit 0
+  exit "$ALIGN_STATUS"
 fi
+
+[ -n "$OUTFILE" ] && exit "$ALIGN_STATUS"
 
 # CUPS has two independent states: it can ACCEPT jobs while being DISABLED for
 # processing them. `lp` reports success in that case and the job simply sits in

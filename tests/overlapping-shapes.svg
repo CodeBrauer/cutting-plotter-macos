@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Overlapping shapes, to test merging with -u. All sizes in mm. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="30mm" viewBox="0 0 100 30">
+  <!-- A square ring with a hole and a bar across its right edge: the hole stays. -->
+  <path fill="black" fill-rule="evenodd" d="M0,0H20V20H0Z M5,5H15V15H5Z"/>
+  <rect fill="black" x="17" y="8" width="13" height="4"/>
+  <!-- A small square of the same colour inside a bigger one is invisible. -->
+  <rect fill="black" x="40" y="0" width="20" height="20"/>
+  <rect fill="black" x="45" y="5" width="5" height="5"/>
+  <!-- One of another colour stays. -->
+  <rect fill="red" x="70" y="0" width="20" height="20"/>
+  <rect fill="white" x="75" y="5" width="5" height="5"/>
+  <!-- An open line is cut as it is. -->
+  <path fill="none" stroke="black" d="M0,28H90"/>
+</svg>
