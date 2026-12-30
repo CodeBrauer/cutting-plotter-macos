@@ -5,8 +5,6 @@ export interface MachineProfile {
   cupsQueue: string;
   unitsPerMm: number;
   cuttingWidthMm: number;
-  usbVendorId: number;
-  usbProductId: number;
 }
 
 const ASSIGNMENT = /^([A-Z_]+)=(?:"([^"]*)"|(\S*))/gm;
@@ -36,7 +34,5 @@ export function parseProfile(text: string): MachineProfile {
     cupsQueue: read("CUPS_QUEUE"),
     unitsPerMm,
     cuttingWidthMm: readPositive("MAX_CROSSFEED_UNITS") / unitsPerMm,
-    usbVendorId: readPositive("USB_VENDOR_ID"),
-    usbProductId: readPositive("USB_PRODUCT_ID"),
   };
 }

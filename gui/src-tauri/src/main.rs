@@ -7,7 +7,8 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use tauri::{AppHandle, Manager};
+use std::sync::Mutex;
+use tauri::{AppHandle, Manager, State};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -82,8 +83,28 @@ fn send_job(app: AppHandle, hpgl: String, area_test: bool) -> Result<(), String>
 }
 
 #[tauri::command(async)]
-fn queue_report(queue: String, vendor_id: u32, product_id: u32) -> QueueReport {
-    queue::report(&queue, vendor_id, product_id)
+fn queue_report(queue: String) -> QueueReport {
+    queue::report(&queue)
+}
+
+/// The devices listed last. The interface can only choose between these.
+#[derive(Default)]
+struct OfferedDevices(Mutex<Vec<String>>);
+
+#[tauri::command(async)]
+fn list_devices(queue: String, offered: State<OfferedDevices>) -> Result<Vec<String>, String> {
+    let devices = queue::list_devices(&queue)?;
+    *offered.0.lock().map_err(|e| e.to_string())? = devices.clone();
+    Ok(devices)
+}
+
+#[tauri::command(async)]
+fn choose_device(
+    queue: String,
+    uri: String,
+    offered: State<OfferedDevices>,
+) -> Result<(), String> {
+    queue::choose_device(&queue, &uri, &offered.0.lock().map_err(|e| e.to_string())?)
 }
 
 #[tauri::command(async)]
@@ -121,12 +142,15 @@ fn open_website(page: Website) -> Result<(), String> {
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .manage(OfferedDevices::default())
         .invoke_handler(tauri::generate_handler![
             load_setup,
             read_svg,
             build_job,
             send_job,
             queue_report,
+            list_devices,
+            choose_device,
             open_print_center,
             open_website
         ])

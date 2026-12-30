@@ -338,6 +338,8 @@ dialog .checks { padding: 4px 14px; list-style: none; background: var(--well); b
 .checks output { font-weight: 650; color: var(--warning); }
 .checks [data-present="true"] output { color: var(--muted); }
 dialog .hint { color: var(--muted); }
+.checks .hint { overflow-wrap: anywhere; text-align: right; }
+#refresh-devices { margin-right: auto; }
 dialog menu { display: flex; justify-content: flex-end; gap: 10px; margin: 20px 0 0; padding: 0; }
 
 /* Vinyl and what is drawn on it */

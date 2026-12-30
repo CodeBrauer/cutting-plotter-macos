@@ -34,8 +34,7 @@ Edit `profile.env`:
 |---|---|
 | `DEVICE_NAME` | Human-readable name shown in messages |
 | `CUPS_QUEUE` | Queue name `setup.sh` creates |
-| `USB_URI_MATCH` | Substring to find it in `lpinfo -v` |
-| `USB_VENDOR_ID`, `USB_PRODUCT_ID` | USB identity, shows the GUI whether the machine is connected |
+| `USB_URI_MATCH` | Substring `setup.sh` uses to find it in `lpinfo -v` |
 | `VPYPE_DEVICE` | Section name inside `device.toml` |
 | `UNITS_PER_MM` | Plotter units per millimetre (often 40 = 1016 dpi) |
 | `MAX_CROSSFEED_UNITS` | Cutting width × `UNITS_PER_MM` |
@@ -130,7 +129,7 @@ pnpm tauri build    # app and disk image in src-tauri/target/release/bundle/
 
 - `src/core/`: plain TypeScript without any Tauri calls
 - `src/backend.ts`, `src/app-menu.ts`: the only modules that talk to Tauri
-- `src-tauri/`: runs `plot` and reads files, no plotter logic
+- `src-tauri/`: runs `plot` and the CUPS commands and reads files, no plotter logic
 
 ## Code style
 

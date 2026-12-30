@@ -33,11 +33,15 @@ export const sendJob = (hpgl: string, areaTest: boolean) =>
   invoke<void>("send_job", { hpgl, areaTest });
 
 export const queueReport = (profile: MachineProfile) =>
-  invoke<QueueReport>("queue_report", {
-    queue: profile.cupsQueue,
-    vendorId: profile.usbVendorId,
-    productId: profile.usbProductId,
-  });
+  invoke<QueueReport>("queue_report", { queue: profile.cupsQueue });
+
+/** Asks the USB printers for their names, so only call it when the user wants the list. */
+export const listDevices = (profile: MachineProfile) =>
+  invoke<string[]>("list_devices", { queue: profile.cupsQueue });
+
+/** Accepts only a device from the latest list. */
+export const chooseDevice = (profile: MachineProfile, uri: string) =>
+  invoke<void>("choose_device", { queue: profile.cupsQueue, uri });
 
 export const openPrintCenter = () => invoke<void>("open_print_center");
 

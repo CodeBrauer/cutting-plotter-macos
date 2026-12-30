@@ -16,7 +16,7 @@ second. The blade does not reach 630 mm, so the profile uses 600 mm.
 ## USB identity
 
 ```
-idVendor 0x1A86 (wch.cn) · idProduct 0x5750 · e.g. serial WCH454545TS2
+idVendor 0x0483 (STMicroelectronics) · idProduct 0x5750 · vendor name "wch.cn" · e.g. serial WCH454545TS2
 IOUSBHostInterface@0 · bInterfaceClass 7 · SubClass 1 · Protocol 2
 ```
 
@@ -24,9 +24,9 @@ Class 7 is the **USB printer class**, not a serial port. There is no
 `/dev/cu.wchusbserial*` and no CH340 driver will create one. VEVOR's spec sheet
 lists the control mode as "USB & COM", which is where the confusion originates.
 
-The CH341 driver bundled with the vendor software covers `VID_1A86` with PIDs
-`7523`, `5523`, `7522` and `E523` — **not `5750`**, which is what this machine
-reports. Even the manufacturer's own serial driver does not apply to it as
+The CH341 driver bundled with the vendor software covers `VID_1A86`, the vendor
+ID of WCH. This machine calls itself `wch.cn` but reports `VID_0483`, so the driver
+does not match it. Even the manufacturer's own serial driver does not apply to it as
 shipped.
 
 ## Coordinate system (measured, not assumed)

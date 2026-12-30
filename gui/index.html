@@ -183,6 +183,7 @@
             <button type="button" data-copy="queue-command">Copy</button>
           </div>
           <button type="button" id="open-setup" hidden>Set up…</button>
+          <button type="button" id="open-devices" hidden>Choose plotter…</button>
         </div>
         <div class="actions">
           <button type="button" id="cut" class="go" title="Check and cut the job (⌘P)" disabled>Cut…</button>
@@ -233,6 +234,19 @@
         </div>
         <p id="setup-done" hidden>Everything is ready.</p>
         <menu><button value="">Close</button></menu>
+      </form>
+    </dialog>
+    <dialog id="devices" aria-labelledby="devices-title">
+      <form method="dialog">
+        <h2 id="devices-title">Choose the plotter</h2>
+        <p>All jobs go to the USB printer you choose, so make sure it is the plotter.</p>
+        <ul id="device-list" class="checks"></ul>
+        <p id="devices-status" class="hint" role="status"></p>
+        <menu>
+          <button type="button" id="refresh-devices">Refresh</button>
+          <button value="" autofocus>Cancel</button>
+          <button type="button" id="use-device" class="go">Use this plotter</button>
+        </menu>
       </form>
     </dialog>
     <script type="module" src="/src/main.ts"></script>

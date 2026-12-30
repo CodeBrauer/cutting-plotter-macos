@@ -49,7 +49,8 @@ cd cutting-plotter-macos
 `setup.sh` is the same command the app offers. It installs
 [vpype](https://github.com/abey79/vpype), which converts the designs, and creates
 a print queue. It asks before it installs anything, skips what is already there
-and can be run again at any time.
+and can be run again at any time. If it does not recognise the plotter, it lets you
+pick one of the connected USB printers.
 
 ## Before the first cut
 
