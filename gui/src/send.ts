@@ -1,5 +1,6 @@
 /** Queue status, confirmation and sending. */
 import * as backend from "./backend";
+import { initDeviceChoice } from "./devices";
 import { queueState, type QueueState } from "./core/queue";
 import type { MachineProfile } from "./core/profile";
 
@@ -54,7 +55,7 @@ function hint({ state, waiting }: Status): string {
     case "disconnected":
       return waiting > 0
         ? `${waiting} waiting, cut as soon as the plotter is connected. Cancel in Print Center if unwanted.`
-        : "Switch it on and check the USB cable.";
+        : "Switch it on and check the USB cable. If that does not help, choose it yourself.";
     default:
       return "";
   }
@@ -75,6 +76,7 @@ function fillList(id: string, texts: string[]): void {
 /** Returns a function to call whenever the current job changes. */
 export function initSending(profile: MachineProfile, currentJob: () => Job | null): () => void {
   const cut = element<HTMLButtonElement>("cut");
+  const openDevices = element<HTMLButtonElement>("open-devices");
   const dialog = element<HTMLDialogElement>("confirm");
   element("queue-command").textContent =
     `cancel -a ${profile.cupsQueue} && cupsenable ${profile.cupsQueue}`;
@@ -91,6 +93,9 @@ export function initSending(profile: MachineProfile, currentJob: () => Job | nul
     element("queue-hint").textContent = [fault, outcome?.text].filter(Boolean).join("\n");
     element("queue-fix").hidden = status.state !== "stopped";
     element("open-setup").hidden = status.state !== "missing";
+    openDevices.hidden = status.state !== "disconnected";
+    // A waiting job would start on the chosen device at once.
+    openDevices.disabled = sending || status.waiting > 0;
     cut.disabled = sending || status.state !== "ready" || currentJob() === null;
   }
 
@@ -153,6 +158,7 @@ export function initSending(profile: MachineProfile, currentJob: () => Job | nul
     });
   });
 
+  initDeviceChoice(profile, () => void refresh());
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) void refresh();
   });

@@ -220,6 +220,10 @@ setup falls back to the uv installer|0|curl uv lpadmin|y||usb
 setup installs nothing without a yes|1||n|uv|usb
 setup asks for a missing plotter|1||n|vpype|
 setup accepts an existing queue without the plotter|0||n|vpype|queue
+setup lets the user pick a device it does not know|0|lpadmin usb://acme/Cutter%202?serial=7|2|vpype|other
+setup creates no queue without a pick|1|||vpype|other
+setup refuses a number that is not in the list|1||3|vpype|other
+setup keeps an existing queue when it knows no device|0||2|vpype|queue other
 setup opens the installer of the command line tools|1|xcode-select|n|vpype no-tools|usb"
 
 run_setup() { # id, answer, installed, plotter
@@ -233,8 +237,15 @@ name="$(basename "$0")"
 add() { ln -s "$BIN/stub" "$BIN/$1"; }
 case "$name $*" in
   "xcode-select -p") [ ! -e "$BIN/no-tools" ]; exit ;;
-  "lpinfo "*) [ "$PLOTTER" != usb ] || echo "direct usb://wch.cn/USB2.0%20To%20Serial%20Port"; exit ;;
-  "lpstat "*) [ "$PLOTTER" = queue ]; exit ;;
+  "lpinfo "*)
+    case "$PLOTTER" in
+      usb) echo "direct usb://wch.cn/USB2.0%20To%20Serial%20Port" ;;
+      *other) printf 'direct usb://acme/%s\n' "Label%20Printer" "Cutter%202?serial=7" ;;
+    esac
+    exit ;;
+  "lpstat "*) case "$PLOTTER" in queue*) exit 0 ;; *) exit 1 ;; esac ;;
+  # The device was picked, so note which one: -p queue -E -v uri
+  "lpadmin "*) [ "$PLOTTER" = usb ] || name="lpadmin $5" ;;
 esac
 echo "$name" >> "$BIN/calls"
 case "$name" in

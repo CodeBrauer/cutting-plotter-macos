@@ -128,8 +128,6 @@ describe("machine profile", () => {
       cupsQueue: "VEVOR_SK720L",
       unitsPerMm: 40,
       cuttingWidthMm: 600,
-      usbVendorId: 0x1a86,
-      usbProductId: 0x5750,
     });
   });
 

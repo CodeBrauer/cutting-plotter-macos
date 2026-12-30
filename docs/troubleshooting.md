@@ -40,6 +40,12 @@ ioreg -rc IOUSBHostDevice -w0 | grep -i "USB Product Name"
 If it does not appear, it is a cable, hub or power issue — not a driver issue.
 Try a direct port rather than a hub.
 
+**The app says "Plotter not connected".** The app looks for the USB device the print
+queue points to, by vendor name, product name and serial number. If the plotter is
+switched on and connected, click **Choose plotter…** and pick it from the list. This
+points the queue to that device. It is not possible while jobs are waiting, because
+they would start on the new device at once.
+
 **Cut dimensions are wrong.** Re-run `tests/calibration-100x50mm.svg` and measure
 both axes. If both are off by the same factor, adjust `UNITS_PER_MM` in the
 machine's `profile.env`.
@@ -65,12 +71,12 @@ driver, find `/dev/cu.wchusbserial*` and set a baud rate. On this hardware that
 can never work. Here is what the machine actually reports:
 
 ```
-idVendor 0x1A86 (wch.cn) · idProduct 0x5750
+idVendor 0x0483 (STMicroelectronics) · idProduct 0x5750
 IOUSBHostInterface@0 · bInterfaceClass 7 · SubClass 1 · Protocol 2
 ```
 
 **Interface class 7 is the USB printer class.** The device calls itself
-"USB2.0 To Serial Port" and uses a WCH chip, which is why everyone assumes it is
+"USB2.0 To Serial Port" by "wch.cn", which is why everyone assumes it is
 a serial port — but it never enumerates as one. A CH340 driver binds to
 vendor-class interfaces (class 255), not to class 7. There will never be a
 `/dev/cu.*` entry, and baud rate is meaningless.
