@@ -132,6 +132,37 @@ pnpm tauri build    # app and disk image in src-tauri/target/release/bundle/
 - `src/backend.ts`, `src/app-menu.ts`: the only modules that talk to Tauri
 - `src-tauri/`: runs `plot` and reads files, no plotter logic
 
+## Releases
+
+This repository is also the Homebrew tap: `Formula/` holds the command line,
+`Casks/` the app. Both name a version and a checksum, which can only be calculated
+once the release is public. So for each release:
+
+1. Set the version in `gui/package.json` and merge it
+2. Build the disk image in `gui/`. Without the `RUSTFLAGS` it contains your local
+   user paths:
+
+   ```bash
+   RUSTFLAGS="--remap-path-prefix=$HOME=/build" mise exec -- pnpm tauri build --bundles app,dmg
+   ```
+
+3. Create the tag `v<version>` and a GitHub release with the `.dmg`. GitHub
+   replaces the space in the file name with a dot, which the cask expects
+4. Calculate both checksums from the published files:
+
+   ```bash
+   VERSION=0.2.0
+   REPO=https://github.com/CodeBrauer/cutting-plotter-macos
+   curl -fL "$REPO/archive/refs/tags/v$VERSION.tar.gz" | shasum -a 256
+   curl -fL "$REPO/releases/download/v$VERSION/Cutting.Plotter_${VERSION}_aarch64.dmg" | shasum -a 256
+   ```
+
+5. Put the first one into `Formula/cutting-plotter-cli.rb` together with the
+   version in `url`, the second one into `Casks/cutting-plotter.rb` together with
+   `version`. A checksum of only zeros is a placeholder and cannot be installed
+6. Merge that, then install both from the tap and run
+   `brew test codebrauer/plotter/cutting-plotter-cli`
+
 ## Code style
 
 Shell scripts must work with **bash 3.2**, the version macOS ships. No `mapfile`,
