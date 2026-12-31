@@ -33,7 +33,9 @@ rows-custom-rotate-90|text-rows.svg|-r 90 -f 5 -x 20,75
 f-offsets|mirror-test-f.svg|-f 5 -R 10 -F 20.5
 f-offsets-area-test|mirror-test-f.svg|-f 5 -R 10 -F 20.5 -a
 merged-shapes|overlapping-shapes.svg|-u
-merged-frame-line|overlapping-shapes.svg|-u -f 5 -x middle"
+merged-frame-line|overlapping-shapes.svg|-u -f 5 -x middle
+overcut|overcut-shapes.svg|-f 5 -x middle -c 3
+overcut-off|overcut-shapes.svg|-f 5 -x middle -c 0"
 
 TMP="$(mktemp -d -t plottest)"
 trap 'rm -rf "$TMP"' EXIT
@@ -102,7 +104,12 @@ finished HPGL longer than the sheet|1|no|$TMP/fits.hpgl|-L 2
 area test of a job that is too wide|1|no|$F|-w 700 -a
 design without paths|1|no|$TMP/text.svg|
 axis test Y|0|yes|tests/axis-y-crossfeed.hpgl|
-axis test X|0|yes|tests/axis-x-feed.hpgl|"
+axis test X|0|yes|tests/axis-x-feed.hpgl|
+overcut leaves the cutting width alone|0|yes|$F|-w 600 -c 5
+overcut of a job that is too wide|1|no|$F|-w 700 -c 1
+negative overcut is refused|2|no|$F|-c -1
+overcut without a number is refused|2|no|$F|-c abc
+endless overcut is refused|2|no|$F|-c inf"
 
 # Runs one case in the background. Every case has its own files.
 run_limit() {
@@ -160,6 +167,7 @@ chmod +x "$STUB"/*
 
 # name | queue state (IPP) | expected exit code | file expected at the plotter | input | plot options
 SENDS="sends finished HPGL unchanged|3|0|$TMP/fits.hpgl|$TMP/fits.hpgl|
+sends finished HPGL unchanged with an overcut|3|0|$TMP/fits.hpgl|$TMP/fits.hpgl|-c 1
 sends the converted design|3|0|$FIXTURES/f-default.hpgl|$F|
 sends the area test only|3|0|$FIXTURES/f-area-test.hpgl|$F|-f 5 -a
 sends nothing when too wide|3|1||$TMP/wide.hpgl|

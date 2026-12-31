@@ -137,6 +137,11 @@
           <button type="button" class="info" aria-label="About aligning the blade" data-info="Makes a tiny cut at the origin first, which turns the drag knife into the cutting direction. Without it the first corner can come out rough.">i</button>
         </div>
         <div class="row">
+          <label class="check"><input type="checkbox" name="overcut-on" checked /> Overcut</label>
+          <button type="button" class="info" aria-label="About the overcut" data-info="Cuts a little past the start of every closed shape. The tip of the drag knife trails behind, which can leave a small bridge where a cut begins and ends.">i</button>
+          <span class="number"><input type="number" name="overcut" data-wheel-step="0.1" value="1" min="0.1" step="any" aria-label="Overcut in mm" /> mm</span>
+        </div>
+        <div class="row">
           <label class="check"><input type="checkbox" name="speed-on" /> Set speed</label>
           <button type="button" class="info" aria-label="About the speed" data-info="Sends a cutting speed to the plotter. Off uses the speed set on its panel. The unit is not documented for this machine, so compare it with the panel first.">i</button>
           <span class="number"><input type="number" name="speed" value="100" min="1" step="1" aria-label="Speed" /> VS</span>

@@ -89,6 +89,7 @@ function readSettings(): JobSettings {
     simplifyMm: field("simplify-on").checked ? field("simplify").valueAsNumber : 0,
     speed: field("speed-on").checked ? field("speed").valueAsNumber : null,
     precut: field("precut").checked,
+    overcutMm: field("overcut-on").checked ? field("overcut").valueAsNumber : null,
     frameMm: field("frame-on").checked ? field("frame").valueAsNumber : null,
     frameLines: readFrameLines(),
     mergeShapes: field("merge").checked,
@@ -154,6 +155,7 @@ function syncFields(): void {
   element<HTMLElement>("line-options").hidden = lines === null;
   element<HTMLElement>("custom-lines").hidden = lines?.mode !== "custom";
   field("speed").disabled = !field("speed-on").checked;
+  field("overcut").disabled = !field("overcut-on").checked;
 }
 
 function show(status: string, notices: Notice[] = []): void {

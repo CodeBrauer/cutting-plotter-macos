@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Device check for the overcut: cut once with and once without it, then weed
+     and look for bridges and marked corners. All sizes in mm.
+     overcut-device-check.hpgl holds these shapes four times, with an overcut of
+     0, 0.5, 1 and 2 mm, marked with 1 to 4 ticks. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="78mm" height="20mm" viewBox="0 0 78 20">
+  <g fill="none" stroke="black">
+    <circle cx="10" cy="10" r="10"/>
+    <circle cx="28" cy="10" r="4"/>
+    <rect x="36" y="5" width="10" height="10"/>
+    <path d="M50,15L55,5L60,15Z"/>
+    <rect x="64" y="8.5" width="3" height="3"/>
+    <circle cx="72" cy="10" r="1.5"/>
+    <circle cx="77" cy="10" r="1"/>
+  </g>
+</svg>

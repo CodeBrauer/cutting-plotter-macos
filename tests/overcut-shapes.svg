@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Outlines to test the overcut with -c 3. All sizes in mm. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="80mm" height="30mm" viewBox="0 0 80 30">
+  <g fill="none" stroke="black">
+    <!-- A closed curve. -->
+    <circle cx="10" cy="10" r="10"/>
+    <!-- Its sides are shorter than the overcut, which passes a corner. -->
+    <rect x="30" y="0" width="2" height="2"/>
+    <!-- The whole outline is shorter than the overcut. -->
+    <path d="M40,0h0.8v0.6z"/>
+    <!-- A gap small enough to count as closed. -->
+    <path d="M50,0H60V10H50V0.15"/>
+    <!-- Open lines, one of them with a gap too wide to be closed. -->
+    <path d="M65,0H75V10H65V0.5"/>
+    <path d="M0,30H80"/>
+  </g>
+</svg>

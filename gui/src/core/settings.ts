@@ -21,6 +21,8 @@ export interface JobSettings {
   /** null leaves the speed to the machine's panel. */
   speed: number | null;
   precut: boolean;
+  /** How far closed shapes are cut past their start. null stops there. */
+  overcutMm: number | null;
   /** null cuts no weeding frame. */
   frameMm: number | null;
   /** Only has an effect with a frame. null leaves it undivided. */
@@ -44,6 +46,7 @@ export function defaultSettings(materialWidthMm: number): JobSettings {
     simplifyMm: 0.05,
     speed: null,
     precut: true,
+    overcutMm: 1,
     frameMm: null,
     frameLines: null,
     mergeShapes: false,
@@ -98,6 +101,8 @@ export function describeChanges(settings: JobSettings, machineWidthMm: number): 
   }
   if (settings.frameMm !== null) texts.push(frameText(settings.frameMm, settings.frameLines));
   if (!settings.precut) texts.push("Blade not aligned first");
+  if (settings.overcutMm === null) texts.push("No overcut");
+  else if (settings.overcutMm !== defaults.overcutMm) texts.push(`Overcut of ${settings.overcutMm} mm`);
   if (settings.speed !== null) texts.push(`Speed ${settings.speed} VS`);
   return texts;
 }
@@ -141,6 +146,7 @@ export function buildOptions(settings: JobSettings, outputPath: string): string[
   if (settings.mirror) options.push("-m");
   if (settings.speed !== null) options.push("-v", positive("Speed", settings.speed));
   if (!settings.precut) options.push("-P");
+  if (settings.overcutMm !== null) options.push("-c", positive("Overcut", settings.overcutMm));
   if (settings.mergeShapes) options.push("-u");
   if (settings.frameMm !== null) {
     options.push("-f", positive("Weeding frame", settings.frameMm));
