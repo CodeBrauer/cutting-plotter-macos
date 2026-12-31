@@ -91,6 +91,8 @@ Every job reports its real size first:
 Anything wider than the cutting width **aborts before sending**. A crash into the
 end stop should fail on your computer, not in your material.
 
+A design without any paths to cut is refused with exit code 4.
+
 `-n` costs nothing and catches scaling mistakes before they become waste.
 
 ## Only one axis is limited

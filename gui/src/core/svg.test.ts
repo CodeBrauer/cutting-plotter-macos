@@ -13,16 +13,14 @@ describe("unsupported content", () => {
   });
 
   it.each([
-    ["<text>Hi</text>", "Text"],
-    ['<image href="a.png"/>', "Images"],
-    ['<use href="#a"/>', "Linked copies"],
-    ['<g clip-path="url(#a)"/>', "Clipping"],
-    ['<g style="fill:none;clip-path:url(#a)"/>', "Clipping"],
-    ['<g mask="url(#a)"/>', "Masks"],
-  ])("warns about %s", (content, start) => {
-    const warnings = findUnsupported(svg(content));
-    expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toMatch(new RegExp(`^${start}`));
+    ["<text>Hi</text>", "design.has-text"],
+    ['<image href="a.png"/>', "design.has-images"],
+    ['<use href="#a"/>', "design.has-copies"],
+    ['<g clip-path="url(#a)"/>', "design.has-clipping"],
+    ['<g style="fill:none;clip-path:url(#a)"/>', "design.has-clipping"],
+    ['<g mask="url(#a)"/>', "design.has-masks"],
+  ])("warns about %s", (content, warning) => {
+    expect(findUnsupported(svg(content))).toEqual([warning]);
   });
 
   it("ignores clipping that is switched off", () => {

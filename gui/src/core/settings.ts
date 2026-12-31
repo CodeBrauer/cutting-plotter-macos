@@ -1,5 +1,6 @@
 /** Job settings and their translation into options for ./plot. */
 import { plotRotation, type Material, type Turn } from "./material";
+import { InputError, type Message, type MessageKey, type MessageValues } from "./message";
 
 export type SizeSetting =
   | { mode: "as-exported" }
@@ -34,7 +35,7 @@ export interface JobSettings {
 }
 
 /** Exit codes of `./plot -O -o`. Anything else is an error. */
-export const PLOT_EXIT = { fits: 0, tooBig: 3 } as const;
+export const PLOT_EXIT = { fits: 0, tooBig: 3, noPaths: 4 } as const;
 
 export function defaultSettings(materialWidthMm: number): JobSettings {
   return {
@@ -53,53 +54,56 @@ export function defaultSettings(materialWidthMm: number): JobSettings {
   };
 }
 
-function positive(label: string, value: number): string {
-  if (!Number.isFinite(value) || value <= 0) {
-    throw new RangeError(`${label} must be greater than 0`);
-  }
+function positive(value: number, invalid: MessageKey): string {
+  if (!Number.isFinite(value) || value <= 0) throw new InputError(invalid);
   return String(value);
 }
 
-function distance(name: string, mm: number): string {
-  if (!(mm >= 0) || !Number.isFinite(mm)) throw new RangeError(`${name} must be 0 or more`);
+function distance(mm: number, invalid: MessageKey): string {
+  if (!(mm >= 0) || !Number.isFinite(mm)) throw new InputError(invalid);
   return String(mm);
 }
 
-const LINES_TEXT = { middle: "a line through the middle", gaps: "lines between the rows" } as const;
-
-function frameText(frameMm: number, lines: FrameLines | null): string {
-  const frame = `Weeding frame at ${frameMm} mm`;
-  if (lines === null) return frame;
-  if (lines.mode !== "custom") return `${frame}, ${LINES_TEXT[lines.mode]}`;
-  const count = lines.positions.length;
-  return `${frame}, ${count} custom ${count === 1 ? "line" : "lines"}`;
+function frameChange(distance: number, lines: FrameLines | null): Message {
+  switch (lines?.mode) {
+    case undefined:
+      return { key: "change.frame", values: { distance } };
+    case "middle":
+      return { key: "change.frame-middle", values: { distance } };
+    case "gaps":
+      return { key: "change.frame-rows", values: { distance } };
+    case "custom":
+      return { key: "change.frame-custom", values: { distance, count: lines!.positions.length } };
+  }
 }
 
 /** Names every setting that differs from the defaults, for a last check before cutting. */
-export function describeChanges(settings: JobSettings, machineWidthMm: number): string[] {
+export function describeChanges(settings: JobSettings, machineWidthMm: number): Message[] {
   const defaults = defaultSettings(machineWidthMm);
   const { material, size } = settings;
-  const texts: string[] = [];
-  if (settings.mirror) texts.push("Mirrored");
-  if (settings.turn !== defaults.turn) texts.push(`Turned by ${settings.turn}°`);
-  if (size.mode === "fit-width") texts.push(`Scaled to a width of ${size.widthMm} mm`);
-  if (size.mode === "source-dpi") texts.push(`Read at ${size.dpi} dpi`);
+  const changes: Message[] = [];
+  const add = (key: MessageKey, values?: MessageValues) =>
+    changes.push(values ? { key, values } : { key });
+  if (settings.mirror) add("change.mirrored");
+  if (settings.turn !== defaults.turn) add("change.turned", { degrees: settings.turn });
+  if (size.mode === "fit-width") add("change.scaled", { width: size.widthMm });
+  if (size.mode === "source-dpi") add("change.resolution", { dpi: size.dpi });
   if (material.lengthMm !== null) {
-    texts.push(`Sheet of ${material.widthMm} × ${material.lengthMm} mm`);
+    add("change.sheet", { width: material.widthMm, length: material.lengthMm });
   } else if (material.widthMm !== machineWidthMm) {
-    texts.push(`Material ${material.widthMm} mm wide`);
+    add("change.material", { width: material.widthMm });
   }
-  if (settings.fromRightMm > 0) texts.push(`${settings.fromRightMm} mm kept free on the right`);
-  if (settings.fromFrontMm > 0) texts.push(`${settings.fromFrontMm} mm kept free at the front`);
-  if (settings.mergeShapes) texts.push("Overlapping shapes united");
-  if (settings.simplifyMm === 0) texts.push("Curves not simplified");
+  if (settings.fromRightMm > 0) add("change.from-right", { distance: settings.fromRightMm });
+  if (settings.fromFrontMm > 0) add("change.from-front", { distance: settings.fromFrontMm });
+  if (settings.mergeShapes) add("change.united");
+  if (settings.simplifyMm === 0) add("change.not-simplified");
   else if (settings.simplifyMm !== defaults.simplifyMm) {
-    texts.push(`Curves simplified by ${settings.simplifyMm} mm`);
+    add("change.simplified", { tolerance: settings.simplifyMm });
   }
-  if (settings.frameMm !== null) texts.push(frameText(settings.frameMm, settings.frameLines));
-  if (!settings.precut) texts.push("Blade not aligned first");
-  if (settings.speed !== null) texts.push(`Speed ${settings.speed} VS`);
-  return texts;
+  if (settings.frameMm !== null) changes.push(frameChange(settings.frameMm, settings.frameLines));
+  if (!settings.precut) add("change.not-aligned");
+  if (settings.speed !== null) add("change.speed", { speed: settings.speed });
+  return changes;
 }
 
 function sizeOptions(size: SizeSetting): string[] {
@@ -107,16 +111,16 @@ function sizeOptions(size: SizeSetting): string[] {
     case "as-exported":
       return [];
     case "source-dpi":
-      return ["-D", positive("Source DPI", size.dpi)];
+      return ["-D", positive(size.dpi, "invalid.resolution")];
     case "fit-width":
-      return ["-w", positive("Width", size.widthMm)];
+      return ["-w", positive(size.widthMm, "invalid.width")];
   }
 }
 
 function frameLineOption(lines: FrameLines): string {
   if (lines.mode !== "custom") return lines.mode;
   if (lines.positions.length === 0 || !lines.positions.every((p) => p > 0 && p < 100)) {
-    throw new RangeError("Lines must be between 0 and 100 %");
+    throw new InputError("invalid.lines");
   }
   return lines.positions.join(",");
 }
@@ -125,25 +129,25 @@ function frameLineOption(lines: FrameLines): string {
 export function buildOptions(settings: JobSettings, outputPath: string): string[] {
   if (!outputPath) throw new Error("An output path is required");
   if (!Number.isFinite(settings.simplifyMm) || settings.simplifyMm < 0) {
-    throw new RangeError("Simplify tolerance must not be negative");
+    throw new InputError("invalid.simplify");
   }
 
-  const material = positive("Material width", settings.material.widthMm);
+  const material = positive(settings.material.widthMm, "invalid.material-width");
   const options = ["-O", "-o", outputPath, "-W", material, "-r"];
   options.push(String(plotRotation(settings.turn, settings.mirror)));
   if (settings.material.lengthMm !== null) {
-    options.push("-L", positive("Material length", settings.material.lengthMm));
+    options.push("-L", positive(settings.material.lengthMm, "invalid.material-length"));
   }
-  options.push("-R", distance("Distance from the right", settings.fromRightMm));
-  options.push("-F", distance("Distance from the front", settings.fromFrontMm));
+  options.push("-R", distance(settings.fromRightMm, "invalid.from-right"));
+  options.push("-F", distance(settings.fromFrontMm, "invalid.from-front"));
   options.push(...sizeOptions(settings.size));
   options.push("-s", settings.simplifyMm === 0 ? "0" : `${settings.simplifyMm}mm`);
   if (settings.mirror) options.push("-m");
-  if (settings.speed !== null) options.push("-v", positive("Speed", settings.speed));
+  if (settings.speed !== null) options.push("-v", positive(settings.speed, "invalid.speed"));
   if (!settings.precut) options.push("-P");
   if (settings.mergeShapes) options.push("-u");
   if (settings.frameMm !== null) {
-    options.push("-f", positive("Weeding frame", settings.frameMm));
+    options.push("-f", positive(settings.frameMm, "invalid.frame"));
     if (settings.frameLines) options.push("-x", frameLineOption(settings.frameLines));
   }
   return options;

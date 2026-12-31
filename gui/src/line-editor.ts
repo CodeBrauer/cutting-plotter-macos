@@ -1,4 +1,5 @@
 /** Sliders for the lines through the weeding frame, one per line. */
+import { t } from "./i18n";
 
 const MAX_LINES = 8;
 const MIN_PERCENT = 1;
@@ -26,7 +27,7 @@ export function initLineEditor(changed: () => void): LineEditor {
     slider.min = String(MIN_PERCENT);
     slider.max = String(MAX_PERCENT);
     slider.value = String(position);
-    slider.setAttribute("aria-label", `Line ${index + 1}, percent from the top of the design`);
+    slider.setAttribute("aria-label", t("cutting.line-position", { number: index + 1 }));
     track.append(slider);
 
     const value = document.createElement("span");
@@ -46,7 +47,7 @@ export function initLineEditor(changed: () => void): LineEditor {
     remove.type = "button";
     remove.className = "remove small";
     remove.textContent = "×";
-    remove.setAttribute("aria-label", `Remove line ${index + 1}`);
+    remove.setAttribute("aria-label", t("cutting.line-remove", { number: index + 1 }));
     remove.disabled = positions.length === 1;
     remove.addEventListener("click", () => {
       positions.splice(index, 1);

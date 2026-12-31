@@ -1,6 +1,7 @@
 /** The macOS menu bar. Its own entries press the controls of the window. */
 import { invoke } from "@tauri-apps/api/core";
 import { Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
+import { t } from "./i18n";
 
 /** Matches Website in main.rs. */
 type Website = "documentation" | "issues" | "repository";
@@ -38,68 +39,68 @@ export async function installMenu(): Promise<void> {
   const app = await Submenu.new({
     text: "Cutting Plotter",
     items: [
-      { item: { About: null } },
+      { item: { About: null }, text: t("menu.about") },
       { item: "Separator" },
-      { item: "Services" },
+      { item: "Services", text: t("menu.services") },
       { item: "Separator" },
-      { item: "Hide" },
-      { item: "HideOthers" },
-      { item: "ShowAll" },
+      { item: "Hide", text: t("menu.hide") },
+      { item: "HideOthers", text: t("menu.hide-others") },
+      { item: "ShowAll", text: t("menu.show-all") },
       { item: "Separator" },
-      { item: "Quit" },
+      { item: "Quit", text: t("menu.quit") },
     ],
   });
   const file = await Submenu.new({
-    text: "File",
+    text: t("menu.file"),
     items: [
-      await press("Open SVG…", "#open", "Cmd+O"),
+      await press(t("design.open"), "#open", "Cmd+O"),
       // Without a shortcut here, as ⌫ also has to work in number fields.
-      await press("Remove Design", "#remove"),
-      await press("Undo Remove", "#undo"),
+      await press(t("menu.remove-design"), "#remove"),
+      await press(t("menu.undo-remove"), "#undo"),
       await separator(),
-      await press("Cut…", "#cut", "Cmd+P"),
+      await press(t("actions.cut"), "#cut", "Cmd+P"),
       await separator(),
-      await PredefinedMenuItem.new({ item: "CloseWindow" }),
+      await PredefinedMenuItem.new({ item: "CloseWindow", text: t("menu.close-window") }),
     ],
   });
   const edit = await Submenu.new({
-    text: "Edit",
+    text: t("menu.edit"),
     items: [
-      { item: "Undo" },
-      { item: "Redo" },
+      { item: "Undo", text: t("menu.undo") },
+      { item: "Redo", text: t("menu.redo") },
       { item: "Separator" },
-      { item: "Cut" },
-      { item: "Copy" },
-      { item: "Paste" },
-      { item: "SelectAll" },
+      { item: "Cut", text: t("menu.cut") },
+      { item: "Copy", text: t("menu.copy") },
+      { item: "Paste", text: t("menu.paste") },
+      { item: "SelectAll", text: t("menu.select-all") },
     ],
   });
   const view = await Submenu.new({
-    text: "View",
+    text: t("menu.view"),
     items: [
-      await press("Whole Width", '[name="zoom"][value="roll"]', "Cmd+1"),
-      await press("Zoom to Job", '[name="zoom"][value="job"]', "Cmd+2"),
+      await press(t("menu.whole-width"), '[name="zoom"][value="roll"]', "Cmd+1"),
+      await press(t("menu.zoom-to-job"), '[name="zoom"][value="job"]', "Cmd+2"),
       await separator(),
-      await press("Play or Pause Simulation", "#play"),
+      await press(t("menu.simulation"), "#play"),
       await separator(),
-      await PredefinedMenuItem.new({ item: "Fullscreen" }),
+      await PredefinedMenuItem.new({ item: "Fullscreen", text: t("menu.full-screen") }),
     ],
   });
   const plotter = await Submenu.new({
-    text: "Plotter",
-    items: [await press("Print Center", "#print-center"), await press("Set Up…", "#open-setup")],
+    text: t("plotter.title"),
+    items: [await press(t("actions.print-center"), "#print-center"), await press(t("menu.set-up"), "#open-setup")],
   });
   const windows = await Submenu.new({
-    text: "Window",
-    items: [{ item: "Minimize" }, { item: "Maximize" }],
+    text: t("menu.window"),
+    items: [{ item: "Minimize", text: t("menu.minimize") }, { item: "Maximize", text: t("menu.zoom") }],
   });
   const help = await Submenu.new({
-    text: "Help",
+    text: t("menu.help"),
     items: [
-      await website("Documentation", "documentation"),
-      await website("Report an Issue", "issues"),
+      await website(t("menu.documentation"), "documentation"),
+      await website(t("menu.report-issue"), "issues"),
       await separator(),
-      await website("GitHub Repository", "repository"),
+      await website(t("menu.repository"), "repository"),
     ],
   });
 

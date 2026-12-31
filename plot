@@ -30,6 +30,7 @@ DRYRUN=0
 OUTFILE=""
 ALLOW_OVERSIZE=""
 EXIT_OVERSIZE=3   # same value as in lib/hpgl_align.py
+EXIT_NO_PATHS=4
 ALIGN_STATUS=0
 FRAME=""
 FRAME_LINES=""
@@ -171,7 +172,7 @@ else
   [ -f "$RAW" ] || {
     echo "Error: '$(basename "$IN")' contains no paths to cut." >&2
     echo "       Convert text and symbols to curves before exporting." >&2
-    exit 1; }
+    exit "$EXIT_NO_PATHS"; }
 
   # Rotate the axes, align to the origin, verify the cutting width.
   "$ALIGN" "$RAW" -r "$ROTATE" $MIRROR $FITWIDTH $SRCDPI $VELOCITY $NOPRECUT \

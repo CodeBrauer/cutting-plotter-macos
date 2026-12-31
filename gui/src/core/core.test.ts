@@ -220,28 +220,34 @@ describe("summary before cutting", () => {
         speed: 100,
       }),
     ).toEqual([
-      "Mirrored",
-      "Turned by 90°",
-      "Scaled to a width of 60 mm",
-      "10 mm kept free on the right",
-      "Curves not simplified",
-      "Blade not aligned first",
-      "Speed 100 VS",
+      { key: "change.mirrored" },
+      { key: "change.turned", values: { degrees: 90 } },
+      { key: "change.scaled", values: { width: 60 } },
+      { key: "change.from-right", values: { distance: 10 } },
+      { key: "change.not-simplified" },
+      { key: "change.not-aligned" },
+      { key: "change.speed", values: { speed: 100 } },
     ]);
   });
 
   it("tells sheets from rolls", () => {
-    expect(changes({ material: { widthMm: 297, lengthMm: 210 } })).toEqual(["Sheet of 297 × 210 mm"]);
-    expect(changes({ material: { widthMm: 300, lengthMm: null } })).toEqual(["Material 300 mm wide"]);
+    expect(changes({ material: { widthMm: 297, lengthMm: 210 } })).toEqual([
+      { key: "change.sheet", values: { width: 297, length: 210 } },
+    ]);
+    expect(changes({ material: { widthMm: 300, lengthMm: null } })).toEqual([
+      { key: "change.material", values: { width: 300 } },
+    ]);
   });
 
   it("describes the lines through the frame", () => {
-    expect(changes({ frameMm: 5 })).toEqual(["Weeding frame at 5 mm"]);
+    expect(changes({ frameMm: 5 })).toEqual([
+      { key: "change.frame", values: { distance: 5 } },
+    ]);
     expect(changes({ frameMm: 5, frameLines: { mode: "gaps" } })).toEqual([
-      "Weeding frame at 5 mm, lines between the rows",
+      { key: "change.frame-rows", values: { distance: 5 } },
     ]);
     expect(changes({ frameMm: 5, frameLines: { mode: "custom", positions: [50] } })).toEqual([
-      "Weeding frame at 5 mm, 1 custom line",
+      { key: "change.frame-custom", values: { distance: 5, count: 1 } },
     ]);
   });
 });

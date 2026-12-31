@@ -1,16 +1,19 @@
 import * as backend from "./backend";
 import { jobBox, parseHpgl, type Segment } from "./core/hpgl";
 import { TURNS, type Material, type Turn } from "./core/material";
+import { InputError, type MessageKey } from "./core/message";
 import { parseProfile, type MachineProfile } from "./core/profile";
 import {
   buildOptions, describeChanges, PLOT_EXIT, type FrameLines, type JobSettings, type SizeSetting,
 } from "./core/settings";
 import { findUnsupported, hasPhysicalSize } from "./core/svg";
+import { describeError } from "./errors";
+import { formatMm, t, translate, translateDocument } from "./i18n";
 import { initInfoBubbles } from "./info";
 import { initLineEditor } from "./line-editor";
 import { initNumberWheel } from "./number-wheel";
 import { initPlayer } from "./player";
-import { drawPreview, formatMm, type Preview, type Zoom } from "./preview";
+import { drawPreview, type Preview, type Zoom } from "./preview";
 import { initSending, type Job } from "./send";
 import { initCopyButtons, initSetup } from "./setup";
 
@@ -27,11 +30,13 @@ const form = element<HTMLFormElement>("settings");
 const stage = element<HTMLElement>("stage");
 const preview = element<SVGSVGElement>("preview");
 
+translateDocument();
+
 let profile: MachineProfile;
 let jobPath = "";
 interface Design {
   path: string;
-  warnings: string[];
+  warnings: MessageKey[];
   physicalSize: boolean;
 }
 let design: Design | null = null;
@@ -180,19 +185,17 @@ function redraw(): void {
 
 function designNotices(settings: JobSettings): Notice[] {
   if (!design) return [];
-  const texts = [...design.warnings];
+  const keys = [...design.warnings];
   if (!design.physicalSize && settings.size.mode === "as-exported") {
-    texts.push(
-      "The SVG has no physical size, so 96 dpi is assumed. Set the width or the document resolution.",
-    );
+    keys.push("design.no-physical-size");
   }
-  return texts.map((text) => ({ level: "warning", text }));
+  return keys.map((key) => ({ level: "warning", text: t(key) }));
 }
 
 function fail(text: string, notices: Notice[] = []): void {
   setSegments([]);
   setSendable(null);
-  show("No job", [{ level: "error", text }, ...notices]);
+  show(t("job.none"), [{ level: "error", text }, ...notices]);
 }
 
 /** Drops progress and library output, so only what plot says about the error is left. */
@@ -205,12 +208,13 @@ function errorText(message: string): string {
 }
 
 function excessText(
-  adjective: string, sizeMm: number, materialMm: number, freeMm: number, side: string,
+  key: "job.too-wide" | "job.too-long", sizeMm: number, materialMm: number, freeMm: number,
 ): string | null {
   const excess = freeMm + sizeMm - materialMm;
   if (excess <= 0) return null;
-  const free = freeMm > 0 ? `, with ${formatMm(freeMm)} kept free ${side}` : "";
-  return `Too ${adjective} by ${formatMm(excess)}. The material is ${formatMm(materialMm)} ${adjective}${free}.`;
+  return t(freeMm > 0 ? `${key}-with-distance` : key, {
+    excess: formatMm(excess), material: formatMm(materialMm), free: formatMm(freeMm),
+  });
 }
 
 const fileName = (path: string) => path.split("/").at(-1) ?? path;
@@ -220,18 +224,21 @@ function showResult(
 ): void {
   const usable = result.exitCode === PLOT_EXIT.fits || result.exitCode === PLOT_EXIT.tooBig;
   if (!usable || result.hpgl === null) {
-    fail(errorText(result.message) || "The design could not be converted.", notices);
+    const text = result.exitCode === PLOT_EXIT.noPaths
+      ? t("job.no-paths")
+      : [t("job.not-converted"), errorText(result.message)].filter(Boolean).join("\n");
+    fail(text, notices);
     return;
   }
 
   setSegments(parseHpgl(result.hpgl));
   const { widthMm, lengthMm, fromRightMm, fromFrontMm } = jobBox(segments, profile.unitsPerMm);
-  const size = `${formatMm(widthMm)} across, ${formatMm(lengthMm)} along`;
+  const size = t("job.size", { across: formatMm(widthMm), along: formatMm(lengthMm) });
   if (result.exitCode === PLOT_EXIT.tooBig) {
     const material = readMaterial();
     const errors = [
-      excessText("wide", widthMm, material.widthMm, fromRightMm, "on the right"),
-      excessText("long", lengthMm, material.lengthMm ?? Infinity, fromFrontMm, "at the front"),
+      excessText("job.too-wide", widthMm, material.widthMm, fromRightMm),
+      excessText("job.too-long", lengthMm, material.lengthMm ?? Infinity, fromFrontMm),
     ].flatMap((text): Notice[] => (text ? [{ level: "error", text }] : []));
     show(size, [...errors, ...notices]);
   } else {
@@ -241,7 +248,7 @@ function showResult(
       hpgl: result.hpgl,
       fileName: fileName(source.path),
       size,
-      changes: describeChanges(settings, profile.cuttingWidthMm),
+      changes: describeChanges(settings, profile.cuttingWidthMm).map(translate),
       warnings: notices.map(({ text }) => text),
     });
   }
@@ -255,13 +262,13 @@ async function build(): Promise<void> {
   const notices = designNotices(settings);
   try {
     const options = buildOptions(settings, jobPath);
-    show("Converting…", notices);
+    show(t("job.converting"), notices);
     const result = await backend.buildJob(source.path, options);
     // Another file was opened meanwhile, its own build follows.
     if (design?.path !== source.path) return;
     showResult(result, source, settings, notices, builtRevision === revision);
   } catch (error) {
-    fail(error instanceof Error ? error.message : String(error), notices);
+    fail(describeError(error), notices);
   }
   redraw();
 }
@@ -309,7 +316,7 @@ function removeDesign(): void {
   design = null;
   setSegments([]);
   setSendable(null);
-  element<HTMLElement>("file-name").textContent = "No design";
+  element<HTMLElement>("file-name").textContent = t("design.none");
   show("");
   // The button in use disappears, its counterpart takes over.
   const wasFocused = document.activeElement === element("remove");
@@ -325,7 +332,7 @@ async function undoRemove(): Promise<void> {
   removed = null;
   element<HTMLElement>("file-name").textContent = fileName(design.path);
   // An earlier build may still have to finish first.
-  show("Converting…");
+  show(t("job.converting"));
   redraw();
   await buildLatest();
 }
@@ -345,13 +352,13 @@ async function openDesign(path: string): Promise<void> {
     if (chosen !== designChoice) return;
     const svg = new DOMParser().parseFromString(text, "image/svg+xml");
     if (svg.querySelector("parsererror") || svg.documentElement.localName !== "svg") {
-      throw new Error("This file is not a valid SVG.");
+      throw new InputError("design.invalid");
     }
     design = { path, warnings: findUnsupported(svg), physicalSize: hasPhysicalSize(svg) };
   } catch (error) {
     if (chosen !== designChoice) return;
     design = null;
-    fail(error instanceof Error ? error.message : String(error));
+    fail(describeError(error));
     redraw();
     return;
   }
@@ -370,7 +377,7 @@ async function start(): Promise<void> {
   const setup = await backend.loadSetup();
   profile = parseProfile(setup.profile);
   jobPath = setup.jobPath;
-  element<HTMLElement>("machine").textContent = `Cutting width ${profile.cuttingWidthMm} mm`;
+  element<HTMLElement>("machine").textContent = t("preview.cutting-width", { width: profile.cuttingWidthMm });
   field("material").value = String(profile.cuttingWidthMm);
   field("material").max = String(profile.cuttingWidthMm);
   const slider = element<HTMLInputElement>("material-slider");
@@ -428,4 +435,4 @@ function acceptDesigns(): void {
   jobChanged = initSending(profile, () => sendable);
 }
 
-start().catch((error: unknown) => fail(`The app could not start: ${String(error)}`));
+start().catch((error: unknown) => fail(`${t("error.start")} ${describeError(error)}`));

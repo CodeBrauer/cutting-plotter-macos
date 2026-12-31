@@ -78,7 +78,7 @@ frame of 0 mm is refused|2|no|$F|-f 0
 frame line without a frame is refused|2|no|$F|-x middle
 frame line outside the frame is refused|2|no|$F|-f 5 -x 50,100
 unknown frame line is refused|2|no|$F|-f 5 -x diagonal
-merging a design without paths|1|no|$TMP/text.svg|-u
+merging a design without paths|4|no|$TMP/text.svg|-u
 finished HPGL that fits|0|yes|$TMP/fits.hpgl|
 finished HPGL too wide|1|no|$TMP/wide.hpgl|
 finished HPGL too wide via PA|1|no|$TMP/wide-pa.hpgl|
@@ -100,7 +100,7 @@ distance makes it longer than the sheet|1|no|$F|-r 270 -L 60 -F 11
 sheet of 0 mm is refused|2|no|$F|-L 0
 finished HPGL longer than the sheet|1|no|$TMP/fits.hpgl|-L 2
 area test of a job that is too wide|1|no|$F|-w 700 -a
-design without paths|1|no|$TMP/text.svg|
+design without paths|4|no|$TMP/text.svg|
 axis test Y|0|yes|tests/axis-y-crossfeed.hpgl|
 axis test X|0|yes|tests/axis-x-feed.hpgl|"
 

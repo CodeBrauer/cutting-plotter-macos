@@ -1,6 +1,7 @@
 /** Play button and slider that run through the job in the preview. */
 import type { Segment } from "./core/hpgl";
 import { simulate, type Moment, type Simulation } from "./core/simulate";
+import { t } from "./i18n";
 
 /** Real speed is set on the plotter's panel and unknown here, so this is a time lapse. */
 const UNITS_PER_SECOND = 12000;
@@ -36,7 +37,7 @@ export function initPlayer(changed: () => void): Player {
   function setPlaying(value: boolean): void {
     playing = value;
     button.classList.toggle("playing", value);
-    button.setAttribute("aria-label", value ? "Pause simulation" : "Simulate cutting");
+    button.setAttribute("aria-label", t(value ? "simulation.pause" : "simulation.play"));
     if (value) {
       lastFrame = performance.now();
       requestAnimationFrame(step);

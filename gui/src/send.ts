@@ -3,6 +3,8 @@ import * as backend from "./backend";
 import { initDeviceChoice } from "./devices";
 import { queueState, type QueueState } from "./core/queue";
 import type { MachineProfile } from "./core/profile";
+import { describeError } from "./errors";
+import { t } from "./i18n";
 
 const POLL_MS = 2000;
 
@@ -30,32 +32,32 @@ interface Status {
 function label({ state, waiting }: Status): string {
   switch (state) {
     case "checking":
-      return "Checking the plotter…";
+      return t("plotter.checking");
     case "unknown":
-      return "Plotter status unavailable";
+      return t("plotter.unknown");
     case "missing":
-      return "Plotter not set up";
+      return t("plotter.missing");
     case "stopped":
-      return "Queue stopped";
+      return t("plotter.stopped");
     case "disconnected":
-      return "Plotter not connected";
+      return t("plotter.disconnected");
     case "busy":
-      return waiting > 1 ? `Transferring, ${waiting} jobs waiting` : "Transferring";
+      return waiting > 1 ? t("plotter.busy-waiting", { count: waiting }) : t("plotter.busy");
     case "ready":
-      return "Plotter ready";
+      return t("plotter.ready");
   }
 }
 
 function hint({ state, waiting }: Status): string {
   switch (state) {
     case "missing":
-      return "Create the print queue once, with the plotter connected.";
+      return t("plotter.missing-hint");
     case "stopped":
-      return "A transfer failed. This clears the queue, so the backlog is not cut, and resumes it:";
+      return t("plotter.stopped-hint");
     case "disconnected":
       return waiting > 0
-        ? `${waiting} waiting, cut as soon as the plotter is connected. Cancel in Print Center if unwanted.`
-        : "Switch it on and check the USB cable. If that does not help, choose it yourself.";
+        ? t("plotter.disconnected-waiting", { count: waiting })
+        : t("plotter.disconnected-hint");
     default:
       return "";
   }
@@ -86,7 +88,7 @@ export function initSending(profile: MachineProfile, currentJob: () => Job | nul
 
   function render(): void {
     element("queue").dataset.state = sending ? "busy" : status.state;
-    element("queue-label").textContent = sending ? "Sending…" : label(status);
+    element("queue-label").textContent = sending ? t("plotter.sending") : label(status);
     const fault = hint(status);
     // Instructions for a fault come first, and "sent" would contradict them.
     if (fault && !outcome?.failed) outcome = null;
@@ -124,12 +126,10 @@ export function initSending(profile: MachineProfile, currentJob: () => Job | nul
     try {
       await backend.sendJob(job.hpgl, areaTest);
       // CUPS only knows about the transfer, not about the blade.
-      const text = areaTest
-        ? "Area test sent. The plotter traces the outline with the blade up."
-        : "Job sent. The app cannot see when the plotter has finished cutting.";
+      const text = t(areaTest ? "plotter.area-test-sent" : "plotter.job-sent");
       outcome = { text, failed: false };
     } catch (error) {
-      outcome = { text: `Not sent. ${String(error)}`, failed: true };
+      outcome = { text: `${t("plotter.not-sent")} ${describeError(error)}`, failed: true };
     }
     sending = false;
     await refresh();
@@ -153,7 +153,7 @@ export function initSending(profile: MachineProfile, currentJob: () => Job | nul
   });
   element("print-center").addEventListener("click", () => {
     backend.openPrintCenter().catch((error: unknown) => {
-      outcome = { text: String(error), failed: true };
+      outcome = { text: describeError(error), failed: true };
       render();
     });
   });

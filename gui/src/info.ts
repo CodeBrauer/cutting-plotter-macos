@@ -1,4 +1,6 @@
 /** Shows the explanation of an option next to its info button. */
+import type { MessageKey } from "./core/message";
+import { t } from "./i18n";
 
 const GAP_PX = 12;
 const EDGE_PX = 8;
@@ -9,7 +11,7 @@ export function initInfoBubbles(): void {
 
   function show(button: HTMLElement): void {
     owner = button;
-    bubble.textContent = button.dataset.info ?? "";
+    bubble.textContent = t(button.dataset.info as MessageKey);
     bubble.showPopover();
     const anchor = button.getBoundingClientRect();
     const { width, height } = bubble.getBoundingClientRect();
