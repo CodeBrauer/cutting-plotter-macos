@@ -1,6 +1,8 @@
+mod error;
 mod plot;
 mod queue;
 
+use error::{Error, ErrorCode};
 use plot::BuildResult;
 use queue::QueueReport;
 use serde::{Deserialize, Serialize};
@@ -46,7 +48,7 @@ fn succeeds(script: &str) -> bool {
 }
 
 #[tauri::command(async)]
-fn load_setup(app: AppHandle) -> Result<Setup, String> {
+fn load_setup(app: AppHandle) -> Result<Setup, Error> {
     let root = resources(&app)?;
     let profile = root.join("devices").join(plot::DEVICE).join("profile.env");
     Ok(Setup {
@@ -64,21 +66,21 @@ fn load_setup(app: AppHandle) -> Result<Setup, String> {
 }
 
 #[tauri::command(async)]
-fn read_svg(path: String) -> Result<String, String> {
+fn read_svg(path: String) -> Result<String, Error> {
     if !plot::is_svg(Path::new(&path)) {
-        return Err("Only SVG files can be opened.".into());
+        return Err(ErrorCode::NotSvg.into());
     }
-    let bytes = fs::read(&path).map_err(|e| format!("Could not read the file: {e}"))?;
+    let bytes = fs::read(&path).map_err(|e| Error::new(ErrorCode::UnreadableFile, e))?;
     Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
 #[tauri::command(async)]
-fn build_job(app: AppHandle, input: String, options: Vec<String>) -> Result<BuildResult, String> {
+fn build_job(app: AppHandle, input: String, options: Vec<String>) -> Result<BuildResult, Error> {
     plot::build(&resources(&app)?, &input, &options, &job_path(&app)?)
 }
 
 #[tauri::command(async)]
-fn send_job(app: AppHandle, hpgl: String, area_test: bool) -> Result<(), String> {
+fn send_job(app: AppHandle, hpgl: String, area_test: bool) -> Result<(), Error> {
     plot::send(&resources(&app)?, &hpgl, area_test, &cache_file(&app, "sent.hpgl")?)
 }
 
@@ -92,7 +94,7 @@ fn queue_report(queue: String) -> QueueReport {
 struct OfferedDevices(Mutex<Vec<String>>);
 
 #[tauri::command(async)]
-fn list_devices(queue: String, offered: State<OfferedDevices>) -> Result<Vec<String>, String> {
+fn list_devices(queue: String, offered: State<OfferedDevices>) -> Result<Vec<String>, Error> {
     let devices = queue::list_devices(&queue)?;
     *offered.0.lock().map_err(|e| e.to_string())? = devices.clone();
     Ok(devices)
@@ -103,12 +105,12 @@ fn choose_device(
     queue: String,
     uri: String,
     offered: State<OfferedDevices>,
-) -> Result<(), String> {
+) -> Result<(), Error> {
     queue::choose_device(&queue, &uri, &offered.0.lock().map_err(|e| e.to_string())?)
 }
 
 #[tauri::command(async)]
-fn open_print_center() -> Result<(), String> {
+fn open_print_center() -> Result<(), Error> {
     queue::open_print_center()
 }
 

@@ -2,6 +2,7 @@
 import * as backend from "./backend";
 import { queueState } from "./core/queue";
 import type { MachineProfile } from "./core/profile";
+import { t } from "./i18n";
 
 const POLL_MS = 2000;
 
@@ -14,8 +15,8 @@ export function initCopyButtons(): void {
     button.addEventListener("click", () => {
       navigator.clipboard.writeText(source.textContent ?? "").then(
         () => {
-          button.textContent = "Copied";
-          setTimeout(() => (button.textContent = "Copy"), POLL_MS);
+          button.textContent = t("common.copied");
+          setTimeout(() => (button.textContent = t("common.copy")), POLL_MS);
         },
         () => getSelection()?.selectAllChildren(source),
       );
@@ -25,7 +26,7 @@ export function initCopyButtons(): void {
 
 function mark(id: string, present: boolean): void {
   element(id).dataset.present = String(present);
-  element(id).querySelector("output")!.textContent = present ? "Ready" : "Missing";
+  element(id).querySelector("output")!.textContent = t(present ? "setup.ready" : "setup.missing");
 }
 
 /**
@@ -51,7 +52,7 @@ export async function initSetup(profile: MachineProfile, toolsReady: () => void)
     element("setup-todo").hidden = complete;
     element("setup-done").hidden = !complete;
     button.hidden = complete;
-    if (!hasTools) element("queue-label").textContent = "Setup needed";
+    if (!hasTools) element("queue-label").textContent = t("plotter.setup-needed");
     if (hasPython && hasVpype && !hasTools) {
       hasTools = true;
       toolsReady();

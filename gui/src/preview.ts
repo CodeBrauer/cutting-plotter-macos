@@ -6,6 +6,7 @@ import { jobBox, type JobBox, type Segment } from "./core/hpgl";
 import { toMaterial, type Material, type Turn } from "./core/material";
 import type { MachineProfile } from "./core/profile";
 import type { Moment } from "./core/simulate";
+import { formatMm, t } from "./i18n";
 import { drawMachine, MACHINE_HEIGHT } from "./machine";
 import { add } from "./svg-element";
 
@@ -35,8 +36,6 @@ export interface Preview {
   /** Marks where lines through the job will go, in percent from the top of the design. */
   showLines(positions: number[], turn: Turn): void;
 }
-
-export const formatMm = (mm: number) => `${mm.toFixed(1)} mm`;
 
 export function drawPreview(
   svg: SVGSVGElement,
@@ -132,7 +131,7 @@ export function drawPreview(
   const leftEnd = x(profile.cuttingWidthMm);
   const carriage = drawMachine(svg, profile.deviceName, leftEnd, originX, scale);
   add(svg, "circle", { cx: originX, cy: originY, r: 4, class: "origin" });
-  add(svg, "text", { x: originX + 10, y: originY + 17, class: "label" }, "Origin");
+  add(svg, "text", { x: originX + 10, y: originY + 17, class: "label" }, t("preview.origin"));
   const blade = add(svg, "circle", { r: 5, class: "blade-position" });
 
   let finished = -1;

@@ -16,6 +16,14 @@ export interface Setup {
   setupCommand: string;
 }
 
+/** What failing calls throw. Matches Error in error.rs. */
+export interface BackendError {
+  code:
+    | "not-svg" | "unreadable-file" | "plot" | "devices-not-listed" | "device-not-offered"
+    | "queue-not-changed" | "queue-not-idle" | "print-center" | "unexpected";
+  detail: string;
+}
+
 export interface BuildResult {
   exitCode: number;
   hpgl: string | null;

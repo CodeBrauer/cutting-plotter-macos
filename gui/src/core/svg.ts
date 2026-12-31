@@ -1,4 +1,5 @@
 /** Finds what an SVG contains but vpype, which reads it for ./plot, does not honour. */
+import type { MessageKey } from "./message";
 
 const PHYSICAL_LENGTH = /^\s*[\d.]+\s*(mm|cm|in|pt|pc|q)\s*$/i;
 
@@ -15,22 +16,22 @@ export function hasPhysicalSize(svg: Document): boolean {
   );
 }
 
-export function findUnsupported(svg: Document): string[] {
-  const warnings: string[] = [];
+export function findUnsupported(svg: Document): MessageKey[] {
+  const warnings: MessageKey[] = [];
   if (svg.querySelector("text")) {
-    warnings.push("Text will not be cut. Convert it to curves before exporting.");
+    warnings.push("design.has-text");
   }
   if (svg.querySelector("image")) {
-    warnings.push("Images will not be cut. Only vector paths are.");
+    warnings.push("design.has-images");
   }
   if (svg.querySelector("use")) {
-    warnings.push("Linked copies (symbols) will not be cut. Expand them before exporting.");
+    warnings.push("design.has-copies");
   }
   if (uses(svg, "clip-path")) {
-    warnings.push("Clipping is ignored. Clipped shapes are cut in full.");
+    warnings.push("design.has-clipping");
   }
   if (uses(svg, "mask")) {
-    warnings.push("Masks are ignored. Masked shapes are cut in full, and the mask may be cut too.");
+    warnings.push("design.has-masks");
   }
   return warnings;
 }

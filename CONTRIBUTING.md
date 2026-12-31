@@ -127,9 +127,24 @@ pnpm typecheck
 pnpm tauri build    # app and disk image in src-tauri/target/release/bundle/
 ```
 
-- `src/core/`: plain TypeScript without any Tauri calls
+- `src/core/`: plain TypeScript without any Tauri calls. Returns text keys, not texts
+- `src/locales/`: the texts, one file per language
 - `src/backend.ts`, `src/app-menu.ts`: the only modules that talk to Tauri
 - `src-tauri/`: runs `plot` and the CUPS commands and reads files, no plotter logic
+
+### Adding a language
+
+The app follows the language set in macOS and falls back to English. `plot` and
+the docs stay in English.
+
+1. Copy `gui/src/locales/en.json` to `<language code>.json` and translate the
+   texts. Keep the keys and the `{{placeholders}}`. Keys ending in `_one` or
+   `_other` are plural forms, use the ones your language has.
+2. Add the language code to `CFBundleLocalizations` in `gui/src-tauri/Info.plist`,
+   or macOS will not offer the language for the app.
+3. Run `pnpm test`, which finds missing keys and placeholders.
+4. Look at the app at its smallest window size, as longer texts may not fit:
+   `open "Cutting Plotter.app" --args -AppleLanguages '(de)'`
 
 ## Code style
 

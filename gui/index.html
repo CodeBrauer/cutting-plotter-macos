@@ -14,45 +14,45 @@
     </svg>
     <form id="settings" class="settings" autocomplete="off">
       <header>
-        <button type="button" id="open" disabled title="Open SVG (⌘O)">Open SVG…</button>
-        <span id="file-name" class="file-name">No design</span>
-        <button type="button" id="remove" class="remove" title="Remove design (⌫)" aria-label="Remove design" hidden>×</button>
-        <button type="button" id="undo" class="undo" title="Bring the removed design back" hidden>Undo</button>
+        <button type="button" id="open" disabled data-t-title="design.open-hint" data-t="design.open"></button>
+        <span id="file-name" class="file-name" data-t="design.none"></span>
+        <button type="button" id="remove" class="remove" data-t-title="design.remove-hint" data-t-aria-label="design.remove" hidden>×</button>
+        <button type="button" id="undo" class="undo" data-t-title="design.undo-hint" hidden data-t="design.undo"></button>
       </header>
 
       <fieldset class="material-module">
-        <legend>Material</legend>
+        <legend data-t="material.title"></legend>
         <!-- The values are widths across the roll in mm. Sheets also have a length. -->
-        <select id="material-preset" class="preset" aria-label="Material preset">
-          <option value="">Custom width…</option>
-          <option id="full-width">Full width</option>
-          <option value="297" data-length="210">A4 landscape, 297 × 210</option>
-          <option value="210" data-length="297">A4 portrait, 210 × 297</option>
+        <select id="material-preset" class="preset" data-t-aria-label="material.preset">
+          <option value="" data-t="material.custom"></option>
+          <option id="full-width" data-t="material.full"></option>
+          <option value="297" data-length="210" data-t="material.a4-landscape"></option>
+          <option value="210" data-length="297" data-t="material.a4-portrait"></option>
           <option value="200">20 cm</option>
           <option value="300">30 cm</option>
           <option value="310">31 cm</option>
         </select>
         <div class="row">
-          <label for="material">Width</label>
-          <button type="button" class="info" aria-label="About the material" data-info="How wide the loaded vinyl is. Leave it at the full width if the vinyl fills the machine, such as 60 or 62 cm rolls. The A4 presets are sheets and also limit the length. Jobs that do not fit cannot be sent.">i</button>
+          <label for="material" data-t="material.width"></label>
+          <button type="button" class="info" data-t-aria-label="material.about" data-info="material.info">i</button>
           <span class="number"><input type="number" id="material" name="material" min="1" step="any" /> mm</span>
         </div>
         <div class="slider">
-          <input type="range" id="material-slider" min="10" step="1" aria-label="Width of the material in mm" />
+          <input type="range" id="material-slider" min="10" step="1" data-t-aria-label="material.slider" />
         </div>
       </fieldset>
 
       <fieldset>
-        <legend>Position</legend>
+        <legend data-t="position.title"></legend>
         <div class="position">
           <div class="beside">
             <div class="row">
-              <span id="rotation-label">Rotation</span>
-              <button type="button" class="info" aria-label="About rotation" data-info="Turns the design clockwise. At 0° it lies in front of you like in your design tool. Use it to make a design fit the width or to waste less material.">i</button>
+              <span id="rotation-label" data-t="position.rotation"></span>
+              <button type="button" class="info" data-t-aria-label="position.rotation-about" data-info="position.rotation-info">i</button>
             </div>
             <div class="row">
-              <label class="check"><input type="checkbox" name="mirror" /> Mirror</label>
-              <button type="button" class="info" aria-label="About mirroring" data-info="Cuts the design mirrored. Needed for heat transfer vinyl, which is cut from the back and turned over when pressed on.">i</button>
+              <label class="check"><input type="checkbox" name="mirror" /> <span data-t="position.mirror"></span></label>
+              <button type="button" class="info" data-t-aria-label="position.mirror-about" data-info="position.mirror-info">i</button>
             </div>
           </div>
           <div id="rotation" class="dial" role="radiogroup" aria-labelledby="rotation-label">
@@ -70,76 +70,76 @@
           </div>
         </div>
         <div class="row">
-          <label for="from-right">From the right</label>
-          <button type="button" class="info" aria-label="About the distance from the right" data-info="Keeps this much vinyl free on the right, counted from the origin you set at the plotter. Use it when the origin is close to the edge of the vinyl or of a pinch roller.">i</button>
+          <label for="from-right" data-t="position.from-right"></label>
+          <button type="button" class="info" data-t-aria-label="position.from-right-about" data-info="position.from-right-info">i</button>
           <span class="number"><input type="number" id="from-right" name="from-right" value="0" min="0" step="any" /> mm</span>
         </div>
         <div class="row">
-          <label for="from-front">From the front</label>
-          <button type="button" class="info" aria-label="About the distance from the front" data-info="Keeps this much vinyl free at the front, counted from the origin. Use it to skip a part that is already used.">i</button>
+          <label for="from-front" data-t="position.from-front"></label>
+          <button type="button" class="info" data-t-aria-label="position.from-front-about" data-info="position.from-front-info">i</button>
           <span class="number"><input type="number" id="from-front" name="from-front" value="0" min="0" step="any" /> mm</span>
         </div>
       </fieldset>
 
       <fieldset>
-        <legend>Size</legend>
+        <legend data-t="size.title"></legend>
         <div class="row">
-          <label class="check"><input type="radio" name="size" value="as-exported" checked /> As exported</label>
-          <button type="button" class="info" aria-label="About the exported size" data-info="Uses the size stored in the SVG. Reliable when it was exported in mm or cm.">i</button>
+          <label class="check"><input type="radio" name="size" value="as-exported" checked /> <span data-t="size.exported"></span></label>
+          <button type="button" class="info" data-t-aria-label="size.exported-about" data-info="size.exported-info">i</button>
         </div>
         <div class="row">
-          <label class="check"><input type="radio" name="size" value="fit-width" /> Fixed width</label>
-          <button type="button" class="info" aria-label="About a fixed width" data-info="Scales the design so it measures exactly this much across the roll. The height follows. A weeding frame is added on top.">i</button>
-          <span class="number"><input type="number" name="width" value="100" min="1" step="any" aria-label="Width in mm" /> mm</span>
+          <label class="check"><input type="radio" name="size" value="fit-width" /> <span data-t="size.fixed"></span></label>
+          <button type="button" class="info" data-t-aria-label="size.fixed-about" data-info="size.fixed-info">i</button>
+          <span class="number"><input type="number" name="width" value="100" min="1" step="any" data-t-aria-label="size.fixed-value" /> mm</span>
         </div>
         <div class="row">
-          <label class="check"><input type="radio" name="size" value="source-dpi" /> Resolution</label>
-          <button type="button" class="info" aria-label="About the document resolution" data-info="For SVGs without a physical size, which Affinity often exports. Enter the dpi of the document, usually 300, to get the original size back.">i</button>
-          <span class="number"><input type="number" name="dpi" value="300" min="1" step="any" aria-label="Resolution in dpi" /> dpi</span>
+          <label class="check"><input type="radio" name="size" value="source-dpi" /> <span data-t="size.resolution"></span></label>
+          <button type="button" class="info" data-t-aria-label="size.resolution-about" data-info="size.resolution-info">i</button>
+          <span class="number"><input type="number" name="dpi" value="300" min="1" step="any" data-t-aria-label="size.resolution-value" /> dpi</span>
         </div>
       </fieldset>
 
       <fieldset>
-        <legend>Cutting</legend>
+        <legend data-t="cutting.title"></legend>
         <div class="row">
-          <label class="check"><input type="checkbox" name="merge" /> Unite shapes</label>
-          <button type="button" class="info" aria-label="About uniting shapes" data-info="Cuts overlapping shapes as one outline. Use it for script fonts and logos built from several parts, where the plotter would otherwise cut through the middle. Holes stay, and so do shapes lying on one of another colour.">i</button>
+          <label class="check"><input type="checkbox" name="merge" /> <span data-t="cutting.unite"></span></label>
+          <button type="button" class="info" data-t-aria-label="cutting.unite-about" data-info="cutting.unite-info">i</button>
         </div>
         <div class="row">
-          <label class="check"><input type="checkbox" name="simplify-on" checked /> Simplify curves</label>
-          <button type="button" class="info" aria-label="About simplifying curves" data-info="Removes points closer than this to the ideal line. 0.05 mm is invisible and keeps jobs small enough to transfer reliably. Off keeps every point.">i</button>
-          <span class="number"><input type="number" name="simplify" data-wheel-step="0.01" value="0.05" min="0.01" step="any" aria-label="Tolerance in mm" /> mm</span>
+          <label class="check"><input type="checkbox" name="simplify-on" checked /> <span data-t="cutting.simplify"></span></label>
+          <button type="button" class="info" data-t-aria-label="cutting.simplify-about" data-info="cutting.simplify-info">i</button>
+          <span class="number"><input type="number" name="simplify" data-wheel-step="0.01" value="0.05" min="0.01" step="any" data-t-aria-label="cutting.simplify-value" /> mm</span>
         </div>
         <hr />
         <div class="row">
-          <label class="check"><input type="checkbox" name="frame-on" /> Weeding frame</label>
-          <button type="button" class="info" aria-label="About the weeding frame" data-info="Cuts a rectangle around the design at this distance, as the last step. It lets you peel off the excess vinyl in one piece.">i</button>
-          <span class="number"><input type="number" name="frame" value="5" min="0.1" step="any" aria-label="Frame distance in mm" /> mm</span>
+          <label class="check"><input type="checkbox" name="frame-on" /> <span data-t="cutting.frame"></span></label>
+          <button type="button" class="info" data-t-aria-label="cutting.frame-about" data-info="cutting.frame-info">i</button>
+          <span class="number"><input type="number" name="frame" value="5" min="0.1" step="any" data-t-aria-label="cutting.frame-value" /> mm</span>
         </div>
         <div class="row sub">
-          <label class="check"><input type="checkbox" name="lines-on" /> Lines through it</label>
-          <button type="button" class="info" aria-label="About the lines through the frame" data-info="Divides the frame, so the excess vinyl comes off in pieces. Middle: one line along the longer side. Rows: a line between the rows of a text, or the middle if there is no gap. Custom: place every line yourself. Lines stop at the design and never cut into it.">i</button>
+          <label class="check"><input type="checkbox" name="lines-on" /> <span data-t="cutting.lines"></span></label>
+          <button type="button" class="info" data-t-aria-label="cutting.lines-about" data-info="cutting.lines-info">i</button>
         </div>
         <div id="line-options" class="line-options" hidden>
-          <div class="segmented" role="radiogroup" aria-label="Where the lines go">
-            <label><input type="radio" name="lines" value="middle" checked /><span>Middle</span></label>
-            <label><input type="radio" name="lines" value="gaps" /><span>Rows</span></label>
-            <label><input type="radio" name="lines" value="custom" /><span>Custom</span></label>
+          <div class="segmented" role="radiogroup" data-t-aria-label="cutting.lines-where">
+            <label><input type="radio" name="lines" value="middle" checked /><span data-t="cutting.lines-middle"></span></label>
+            <label><input type="radio" name="lines" value="gaps" /><span data-t="cutting.lines-rows"></span></label>
+            <label><input type="radio" name="lines" value="custom" /><span data-t="cutting.lines-custom"></span></label>
           </div>
           <div id="custom-lines" class="custom-lines" hidden>
             <div id="lines"></div>
-            <button type="button" id="add-line">Add line</button>
+            <button type="button" id="add-line" data-t="cutting.line-add"></button>
           </div>
         </div>
         <hr />
         <div class="row">
-          <label class="check"><input type="checkbox" name="precut" checked /> Align blade first</label>
-          <button type="button" class="info" aria-label="About aligning the blade" data-info="Makes a tiny cut at the origin first, which turns the drag knife into the cutting direction. Without it the first corner can come out rough.">i</button>
+          <label class="check"><input type="checkbox" name="precut" checked /> <span data-t="cutting.align"></span></label>
+          <button type="button" class="info" data-t-aria-label="cutting.align-about" data-info="cutting.align-info">i</button>
         </div>
         <div class="row">
-          <label class="check"><input type="checkbox" name="speed-on" /> Set speed</label>
-          <button type="button" class="info" aria-label="About the speed" data-info="Sends a cutting speed to the plotter. Off uses the speed set on its panel. The unit is not documented for this machine, so compare it with the panel first.">i</button>
-          <span class="number"><input type="number" name="speed" value="100" min="1" step="1" aria-label="Speed" /> VS</span>
+          <label class="check"><input type="checkbox" name="speed-on" /> <span data-t="cutting.speed-set"></span></label>
+          <button type="button" class="info" data-t-aria-label="cutting.speed-about" data-info="cutting.speed-info">i</button>
+          <span class="number"><input type="number" name="speed" value="100" min="1" step="1" data-t-aria-label="cutting.speed" /> VS</span>
         </div>
       </fieldset>
     </form>
@@ -147,47 +147,47 @@
     <main id="stage" class="stage">
       <div class="toolbar">
         <span id="machine"></span>
-        <div class="segmented" role="radiogroup" aria-label="Zoom">
-          <label><input type="radio" name="zoom" value="roll" checked /><span>Whole width</span></label>
-          <label><input type="radio" name="zoom" value="job" /><span>Zoom to job</span></label>
+        <div class="segmented" role="radiogroup" data-t-aria-label="preview.zoom">
+          <label><input type="radio" name="zoom" value="roll" checked /><span data-t="preview.whole-width"></span></label>
+          <label><input type="radio" name="zoom" value="job" /><span data-t="preview.zoom-to-job"></span></label>
         </div>
       </div>
       <div class="canvas">
-        <svg id="preview" role="img" aria-label="The job on the material, seen from above"></svg>
-        <p id="empty" class="empty">Drop an SVG here or open one to see it on the material.</p>
+        <svg id="preview" role="img" data-t-aria-label="preview.about"></svg>
+        <p id="empty" class="empty" data-t="design.empty"></p>
       </div>
-      <div class="player" title="A time lapse, not the real cutting speed">
-        <button type="button" id="play" class="play" aria-label="Simulate cutting" disabled>
+      <div class="player" data-t-title="simulation.hint">
+        <button type="button" id="play" class="play" data-t-aria-label="simulation.play" disabled>
           <svg viewBox="0 0 16 16" aria-hidden="true">
             <path class="icon-play" d="M5,3l8,5l-8,5z" />
             <path class="icon-pause" d="M4.5,3h2.5v10h-2.5zM9,3h2.5v10h-2.5z" />
           </svg>
         </button>
         <div class="slider">
-          <input type="range" id="progress" min="0" max="1" step="0.001" value="1" aria-label="Progress of the simulation" disabled />
+          <input type="range" id="progress" min="0" max="1" step="0.001" value="1" data-t-aria-label="simulation.progress" disabled />
         </div>
         <span id="progress-label" class="progress-label"></span>
       </div>
       <footer>
         <div class="report" aria-live="polite">
-          <h2>Job</h2>
+          <h2 data-t="job.title"></h2>
           <p id="status"></p>
           <ul id="notices"></ul>
         </div>
         <div id="queue" class="queue" data-state="unknown" aria-live="polite">
-          <h2>Plotter</h2>
+          <h2 data-t="plotter.title"></h2>
           <p><span class="lamp"></span><span id="queue-label"></span></p>
           <p id="queue-hint" class="hint"></p>
           <div id="queue-fix" class="command" hidden>
             <code id="queue-command"></code>
-            <button type="button" data-copy="queue-command">Copy</button>
+            <button type="button" data-copy="queue-command" data-t="common.copy"></button>
           </div>
-          <button type="button" id="open-setup" hidden>Set up…</button>
-          <button type="button" id="open-devices" hidden>Choose plotter…</button>
+          <button type="button" id="open-setup" hidden data-t="plotter.set-up"></button>
+          <button type="button" id="open-devices" hidden data-t="plotter.choose"></button>
         </div>
         <div class="actions">
-          <button type="button" id="cut" class="go" title="Check and cut the job (⌘P)" disabled>Cut…</button>
-          <button type="button" id="print-center" title="Open the macOS print queue">Print Center</button>
+          <button type="button" id="cut" class="go" data-t-title="actions.cut-hint" disabled data-t="actions.cut"></button>
+          <button type="button" id="print-center" data-t-title="actions.print-center-hint" data-t="actions.print-center"></button>
         </div>
       </footer>
     </main>
@@ -195,57 +195,57 @@
 
     <dialog id="confirm" aria-labelledby="confirm-title">
       <form method="dialog">
-        <h2 id="confirm-title">Cut this job?</h2>
+        <h2 id="confirm-title" data-t="confirm.title"></h2>
         <div class="summary">
           <p id="confirm-file" class="confirm-file"></p>
           <p id="confirm-size"></p>
           <ul id="confirm-changes"></ul>
           <ul id="confirm-warnings" class="warning"></ul>
         </div>
-        <p>Check at the plotter:</p>
+        <p data-t="confirm.check"></p>
         <ul>
-          <li>The material is loaded and clamped.</li>
-          <li>The origin is set at the right edge.</li>
-          <li>Blade pressure is set on the plotter.</li>
+          <li data-t="confirm.check-material"></li>
+          <li data-t="confirm.check-origin"></li>
+          <li data-t="confirm.check-pressure"></li>
         </ul>
-        <p>The area test traces the outline with the blade up, so you can see whether the job fits.</p>
+        <p data-t="confirm.area-test-hint"></p>
         <menu>
-          <button value="" autofocus>Cancel</button>
-          <button value="area-test">Area test</button>
-          <button value="cut" class="go">Cut now</button>
+          <button value="" autofocus data-t="common.cancel"></button>
+          <button value="area-test" data-t="confirm.area-test"></button>
+          <button value="cut" class="go" data-t="confirm.cut"></button>
         </menu>
       </form>
     </dialog>
     <dialog id="setup" aria-labelledby="setup-title">
       <form method="dialog">
-        <h2 id="setup-title">Set up this Mac</h2>
+        <h2 id="setup-title" data-t="setup.title"></h2>
         <ul class="checks">
-          <li id="setup-python">Python, part of Apple’s command line tools<output></output></li>
-          <li id="setup-vpype">vpype, converts the designs<output></output></li>
-          <li id="setup-queue">Print queue for the plotter<output></output></li>
+          <li id="setup-python"><span data-t="setup.python"></span><output></output></li>
+          <li id="setup-vpype"><span data-t="setup.vpype"></span><output></output></li>
+          <li id="setup-queue"><span data-t="setup.queue"></span><output></output></li>
         </ul>
         <div id="setup-todo">
-          <p>Connect the plotter, switch it on and run this in Terminal. It asks before it installs anything.</p>
+          <p data-t="setup.todo"></p>
           <div class="command">
             <code id="setup-command"></code>
-            <button type="button" data-copy="setup-command" class="go">Copy</button>
+            <button type="button" data-copy="setup-command" class="go" data-t="common.copy"></button>
           </div>
-          <p class="hint">This window keeps checking and tells you when everything is ready.</p>
+          <p class="hint" data-t="setup.checking"></p>
         </div>
-        <p id="setup-done" hidden>Everything is ready.</p>
-        <menu><button value="">Close</button></menu>
+        <p id="setup-done" hidden data-t="setup.done"></p>
+        <menu><button value="" data-t="common.close"></button></menu>
       </form>
     </dialog>
     <dialog id="devices" aria-labelledby="devices-title">
       <form method="dialog">
-        <h2 id="devices-title">Choose the plotter</h2>
-        <p>All jobs go to the USB printer you choose, so make sure it is the plotter.</p>
+        <h2 id="devices-title" data-t="devices.title"></h2>
+        <p data-t="devices.hint"></p>
         <ul id="device-list" class="checks"></ul>
         <p id="devices-status" class="hint" role="status"></p>
         <menu>
-          <button type="button" id="refresh-devices">Refresh</button>
-          <button value="" autofocus>Cancel</button>
-          <button type="button" id="use-device" class="go">Use this plotter</button>
+          <button type="button" id="refresh-devices" data-t="devices.refresh"></button>
+          <button value="" autofocus data-t="common.cancel"></button>
+          <button type="button" id="use-device" class="go" data-t="devices.use"></button>
         </menu>
       </form>
     </dialog>

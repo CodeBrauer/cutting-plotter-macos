@@ -2,6 +2,8 @@
 import * as backend from "./backend";
 import type { MachineProfile } from "./core/profile";
 import { parseDeviceUri } from "./core/queue";
+import { describeError } from "./errors";
+import { t } from "./i18n";
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -48,21 +50,19 @@ export function initDeviceChoice(profile: MachineProfile, changed: () => void): 
     try {
       status.textContent = await request();
     } catch (error) {
-      status.textContent = String(error);
+      status.textContent = describeError(error);
     }
     working = false;
     render();
   }
 
   const load = () =>
-    run("Looking for USB printers…", async () => {
+    run(t("devices.searching"), async () => {
       list.replaceChildren();
       render();
       const uris = await backend.listDevices(profile);
       list.replaceChildren(...uris.map(deviceItem));
-      return uris.length > 0
-        ? ""
-        : "No USB printer found. Switch the plotter on, check the USB cable and refresh.";
+      return uris.length > 0 ? "" : t("devices.none");
     });
 
   element("open-devices").addEventListener("click", () => {
@@ -74,7 +74,7 @@ export function initDeviceChoice(profile: MachineProfile, changed: () => void): 
   use.addEventListener("click", () => {
     const uri = selected();
     if (uri === undefined) return;
-    void run("Changing the print queue…", async () => {
+    void run(t("devices.changing"), async () => {
       await backend.chooseDevice(profile, uri);
       dialog.close();
       changed();

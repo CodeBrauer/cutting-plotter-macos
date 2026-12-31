@@ -1,6 +1,7 @@
 //! Collects the state of the CUPS queue and the USB devices. Only `choose_device`
 //! changes anything.
 
+use crate::error::{Error, ErrorCode};
 use serde::Serialize;
 use std::process::Command;
 
@@ -44,31 +45,31 @@ pub fn report(queue: &str) -> QueueReport {
 }
 
 /// Lists the URIs of the connected USB printers. Talks to them.
-pub fn list_devices(queue: &str) -> Result<Vec<String>, String> {
+pub fn list_devices(queue: &str) -> Result<Vec<String>, Error> {
     require_idle(&report(queue))?;
     let output = run("/usr/sbin/lpinfo", &["-v"])
-        .map_err(|e| format!("The USB printers could not be listed. {e}"))?;
+        .map_err(|e| Error::new(ErrorCode::DevicesNotListed, e))?;
     Ok(usb_uris(&output))
 }
 
 /// Points the existing queue to a device out of `offered`.
-pub fn choose_device(queue: &str, uri: &str, offered: &[String]) -> Result<(), String> {
+pub fn choose_device(queue: &str, uri: &str, offered: &[String]) -> Result<(), Error> {
     if !offered.iter().any(|o| o == uri) {
-        return Err("This device is not in the list. Refresh it and choose again.".into());
+        return Err(ErrorCode::DeviceNotOffered.into());
     }
     require_idle(&report(queue))?;
     run("/usr/sbin/lpadmin", &["-p", queue, "-v", uri])
         .map(|_| ())
-        .map_err(|e| format!("The print queue could not be changed. {e}"))
+        .map_err(|e| Error::new(ErrorCode::QueueNotChanged, e))
 }
 
 /// Refuses while a job could be transferred, or start on the newly chosen device.
-fn require_idle(report: &QueueReport) -> Result<(), String> {
+fn require_idle(report: &QueueReport) -> Result<(), Error> {
     let idle = report.options.split_whitespace().any(|o| o == IPP_IDLE);
     if idle && report.waiting_jobs == 0 {
         return Ok(());
     }
-    Err("The print queue is not idle. Finish or cancel its jobs in Print Center first.".into())
+    Err(ErrorCode::QueueNotIdle.into())
 }
 
 fn usb_uris(lpinfo: &str) -> Vec<String> {
@@ -80,11 +81,11 @@ fn usb_uris(lpinfo: &str) -> Vec<String> {
         .collect()
 }
 
-pub fn open_print_center() -> Result<(), String> {
+pub fn open_print_center() -> Result<(), Error> {
     let status = Command::new("/usr/bin/open").args(["-b", "com.apple.printcenter"]).status();
     match status {
         Ok(status) if status.success() => Ok(()),
-        _ => Err("Print Center could not be opened.".into()),
+        _ => Err(ErrorCode::PrintCenter.into()),
     }
 }
 
@@ -118,6 +119,6 @@ mod tests {
     fn refuses_a_device_that_was_not_offered() {
         // The queue does not exist either, so nothing could be changed.
         let error = choose_device("no-such-queue", "file:///tmp/x", &[PLOTTER.to_owned()]);
-        assert!(error.unwrap_err().contains("not in the list"));
+        assert_eq!(error, Err(ErrorCode::DeviceNotOffered.into()));
     }
 }

@@ -1,5 +1,6 @@
 //! Runs the bundled ./plot. Only `send` submits a job, building never does.
 
+use crate::error::{Error, ErrorCode};
 use serde::Serialize;
 use std::fs;
 use std::path::Path;
@@ -23,15 +24,15 @@ pub fn build(
     input: &str,
     options: &[String],
     job: &Path,
-) -> Result<BuildResult, String> {
+) -> Result<BuildResult, Error> {
     // plot sends whatever it builds unless -o is given, so insist on it here
     // no matter what the frontend asked for.
     let job_name = job.to_string_lossy();
     if !options.windows(2).any(|o| o[0] == "-o" && o[1] == job_name) {
-        return Err("Refusing to run plot without an output file.".into());
+        return Err("Refusing to run plot without an output file.".to_owned().into());
     }
     if !is_svg(Path::new(input)) {
-        return Err("Only SVG files can be opened.".into());
+        return Err(ErrorCode::NotSvg.into());
     }
 
     // A failed build must not leave the previous job behind.
@@ -55,7 +56,7 @@ pub fn build(
 
 /// Sends finished HPGL and returns what plot reported. plot checks the width
 /// and the queue again before it submits anything.
-pub fn send(root: &Path, hpgl: &str, area_test: bool, copy: &Path) -> Result<(), String> {
+pub fn send(root: &Path, hpgl: &str, area_test: bool, copy: &Path) -> Result<(), Error> {
     // A copy of its own, so a rebuild cannot change the job while it is sent.
     fs::write(copy, hpgl).map_err(|e| e.to_string())?;
     submit(&mut send_command(root, area_test, copy))
@@ -71,12 +72,12 @@ fn send_command(root: &Path, area_test: bool, job: &Path) -> Command {
     command
 }
 
-fn submit(command: &mut Command) -> Result<(), String> {
+fn submit(command: &mut Command) -> Result<(), Error> {
     let output = command.output().map_err(|e| format!("Could not run plot: {e}"))?;
     if output.status.success() {
         return Ok(());
     }
-    Err(String::from_utf8_lossy(&output.stderr).trim().to_owned())
+    Err(Error::new(ErrorCode::Plot, String::from_utf8_lossy(&output.stderr).trim()))
 }
 
 pub fn is_svg(path: &Path) -> bool {
@@ -135,13 +136,13 @@ mod tests {
     fn refuses_to_run_without_the_output_option() {
         for options in [vec![], vec!["-o".to_owned(), "elsewhere.hpgl".to_owned()]] {
             let error = build(&root(), "/x.svg", &options, &job("none")).unwrap_err();
-            assert!(error.contains("Refusing"));
+            assert!(error.detail.contains("Refusing"));
         }
     }
 
     /// Sends with stand-ins for the CUPS commands, so no test can reach a plotter.
     /// Returns what lp was given.
-    fn send_to_stub(name: &str, hpgl: &str, area_test: bool) -> (Result<(), String>, Option<String>) {
+    fn send_to_stub(name: &str, hpgl: &str, area_test: bool) -> (Result<(), Error>, Option<String>) {
         use std::os::unix::fs::PermissionsExt;
         let dir = std::env::temp_dir().join(format!("plot-stub-{}-{name}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
@@ -182,7 +183,9 @@ mod tests {
     #[test]
     fn refuses_to_send_a_job_that_is_too_wide() {
         let (result, received) = send_to_stub("wide", "IN;PU0,0;PD100,99999;PU;", false);
-        assert!(result.unwrap_err().contains("ABORTED"));
+        let error = result.unwrap_err();
+        assert_eq!(error.code, ErrorCode::Plot);
+        assert!(error.detail.contains("ABORTED"), "{}", error.detail);
         assert_eq!(received, None);
     }
 

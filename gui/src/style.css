@@ -34,7 +34,7 @@ body {
   margin: 0;
   height: 100vh;
   display: grid;
-  grid-template-columns: 332px 1fr;
+  grid-template-columns: 370px 1fr;
   overflow: hidden;
   user-select: none;
   cursor: default;
