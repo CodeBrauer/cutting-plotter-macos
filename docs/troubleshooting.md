@@ -44,8 +44,13 @@ Try a direct port rather than a hub.
 both axes. If both are off by the same factor, adjust `UNITS_PER_MM` in the
 machine's `profile.env`.
 
-**Corners rounded.** The tip of a drag knife trails behind its axis, and `plot` does
-not compensate for that. Check that the blade is sharp, turns freely in its holder
+**A closed shape is not cut all the way round.** The tip of a drag knife trails
+behind its axis, which can leave a small bridge where the cut starts and ends.
+Use an overcut of about 1 mm: `-c 1` on the [command line](command-line.md#closed-shapes),
+**Overcut** in the app. Raise it if a bridge remains.
+
+**Corners rounded.** The trailing tip rounds corners too, and `plot` does not
+compensate for that; the overcut only closes the start of a shape. Check that the blade is sharp, turns freely in its holder
 and does not stick out too far, and try a lower speed.
 
 **Cut too deep or too shallow.** Blade pressure is set **on the machine**; there

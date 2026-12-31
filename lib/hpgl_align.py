@@ -124,23 +124,57 @@ def transform(text: str, deg: int, mirror: bool,
     return out, stats
 
 
-def cut_paths(text: str) -> list[list[tuple[float, float]]]:
-    """Every connected blade-down path, including the point it starts from."""
-    paths: list[list[tuple[float, float]]] = []
+def cut_paths(text: str) -> list[tuple[list[tuple[float, float]], int]]:
+    """Every connected blade-down path, including the point it starts from, and
+    where its last coordinate ends in the text."""
+    paths: list[tuple[list[tuple[float, float]], int]] = []
     position = (0.0, 0.0)
     cutting = False
-    for command, body in CMD.findall(text):
+    for match in CMD.finditer(text):
+        command, body = match.groups()
         points = parse_points(body)
         if command.upper() == "PU":
             cutting = False
         elif points:
-            if not cutting:
-                paths.append([position])
-            paths[-1].extend(points)
+            path = paths.pop()[0] if cutting else [position]
+            paths.append((path + points, match.end()))
             cutting = True
         if points:
             position = points[-1]
     return paths
+
+
+def overcut_points(path: list[tuple[float, float]], length: float,
+                   tolerance: float) -> list[tuple[float, float]]:
+    """Where the blade goes on after a closed outline: `length` units along it
+    from its start, once around at most. Nothing for an open path."""
+    # Two points are a line, however short.
+    if len(path) < 3 or math.dist(path[0], path[-1]) > tolerance:
+        return []
+    ring = path if path[0] == path[-1] else path + path[:1]
+    points = ring[len(path):]   # closes the gap, which is not part of the length
+    for (x1, y1), (x2, y2) in zip(ring, ring[1:]):
+        step = math.dist((x1, y1), (x2, y2))
+        if step > length:
+            share = length / step
+            points.append((x1 + (x2 - x1) * share, y1 + (y2 - y1) * share))
+            break
+        points.append((x2, y2))
+        length -= step
+        if length <= 0:
+            break
+    return points
+
+
+def add_overcut(text: str, length: float, tolerance: float) -> str:
+    """Cut past the start of every closed outline. The tip of a drag knife
+    trails behind its axis, which would otherwise leave a bridge there."""
+    # Back to front, so the positions found before stay valid.
+    for path, end in reversed(cut_paths(text)):
+        extra = "".join(f",{x:.0f},{y:.0f}"
+                        for x, y in overcut_points(path, length, tolerance))
+        text = text[:end] + extra + text[end:]
+    return text
 
 
 def blocked_ranges(path: list[tuple[float, float]], level: float,
@@ -195,7 +229,7 @@ def weeding_lines(text: str, x_max: int, y_max: int, upm: float,
     `lines` is LINE_MIDDLE, LINE_GAPS or a list of positions in percent, counted
     from the top of the design. `top` is the direction in which that top points.
     """
-    paths = cut_paths(text)
+    paths = [path for path, _ in cut_paths(text)]
     # Rows of text run at right angles to the direction of their top.
     along_feed = top[0] == 0
     levels: list[float] = []
@@ -368,6 +402,9 @@ def main() -> int:
                     help="write the output even if it does not fit the "
                          f"material, and exit with {EXIT_OVERSIZE}. For "
                          "previews only, never send such a file")
+    ap.add_argument("-c", "--overcut", type=float, default=0, metavar="MM",
+                    help="cut this many mm past the start of every closed "
+                         "outline, so no bridge remains there")
     ap.add_argument("--no-precut", action="store_true",
                     help="skip the blade-alignment cut at the origin")
     ap.add_argument("-v", "--velocity", type=float, metavar="N",
@@ -396,6 +433,10 @@ def main() -> int:
 
     if not all(0 <= mm < math.inf for mm in (args.from_right, args.from_front)):
         print("x --from-right and --from-front cannot be negative.", file=sys.stderr)
+        return 2
+
+    if not 0 <= args.overcut < math.inf:
+        print("x --overcut cannot be negative.", file=sys.stderr)
         return 2
 
     if args.outline:
@@ -507,6 +548,10 @@ def main() -> int:
                   file=sys.stderr)
         if not args.allow_oversize:
             return 1
+
+    # Before the blade-alignment cut is added, which is not an outline.
+    if args.overcut:
+        out = add_overcut(out, args.overcut * upm, CLOSED_TOLERANCE_MM * upm)
 
     extra = ""
     if not args.no_precut:

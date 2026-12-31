@@ -119,6 +119,65 @@ describe("job size", () => {
   });
 });
 
+// Built from tests/overcut-shapes.svg with -c 3 and -c 0.
+describe("overcut", () => {
+  const blade = (name: string) => fixture(name).filter((s) => s.penDown).map((s) => s.points);
+  const before = blade("overcut-off");
+  const after = blade("overcut");
+  const lengthMm = (points: Point[]) =>
+    points.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - points[i]!.x, p.y - points[i]!.y), 0) /
+    UNITS_PER_MM;
+  /** The outline that starts at this point, and what the overcut adds to it. */
+  const outline = (x: number, y: number) => {
+    const index = before.findIndex((points) => points[0]!.x === x && points[0]!.y === y);
+    return { plain: before[index]!, cut: after[index]!, added: after[index]!.slice(before[index]!.length - 1) };
+  };
+
+  it("keeps every path and its order", () => {
+    expect(after.map((points, i) => points.slice(0, before[i]!.length))).toEqual(before);
+  });
+
+  it("goes on along a closed curve", () => {
+    const { plain, added } = outline(600, 1000);
+    expect(lengthMm(added)).toBeCloseTo(3, 1);
+    expect(added.slice(1, -1)).toEqual(plain.slice(1, added.length - 1));
+  });
+
+  it("passes a corner and stops within a side", () => {
+    expect(outline(200, 1400).added).toEqual([
+      { x: 200, y: 1400 }, { x: 200, y: 1480 }, { x: 240, y: 1480 },
+    ]);
+  });
+
+  it("goes round a short outline once more at most", () => {
+    const { plain, added } = outline(200, 1800);
+    expect(added).toEqual(plain);
+  });
+
+  it("closes a small gap before going on", () => {
+    expect(outline(200, 2200).added).toEqual([
+      { x: 206, y: 2200 }, { x: 200, y: 2200 }, { x: 200, y: 2320 },
+    ]);
+  });
+
+  it("cuts the weeding frame past its start", () => {
+    expect(outline(0, 0).plain).toHaveLength(2);   // the blade alignment cut stays
+    expect(after.at(-1)!.slice(-2)).toEqual([{ x: 0, y: 0 }, { x: 120, y: 0 }]);
+  });
+
+  it("leaves open lines alone", () => {
+    // The open shape, the long line and both pieces of the line through the frame.
+    for (const [x, y] of [[200, 2800], [1400, 3400], [800, 0], [800, 977]] as const) {
+      const { plain, cut } = outline(x, y);
+      expect(cut).toEqual(plain);
+    }
+  });
+
+  it("does not change the size of the job", () => {
+    expect(jobBox(fixture("overcut"), UNITS_PER_MM)).toEqual(jobBox(fixture("overcut-off"), UNITS_PER_MM));
+  });
+});
+
 describe("machine profile", () => {
   const text = readFileSync(join(REPO, "devices/vevor-sk720l/profile.env"), "utf8");
 
@@ -146,7 +205,7 @@ describe("options for ./plot", () => {
   const build = (changes: Partial<JobSettings>) => buildOptions({ ...base, ...changes }, "job.hpgl");
 
   it("builds a file with the defaults", () => {
-    expect(build({})).toEqual(["-O", "-o", "job.hpgl", "-W", "600", "-r", "270", "-R", "0", "-F", "0", "-s", "0.05mm"]);
+    expect(build({})).toEqual(["-O", "-o", "job.hpgl", "-W", "600", "-r", "270", "-R", "0", "-F", "0", "-s", "0.05mm", "-c", "1"]);
   });
 
   it("passes every setting on", () => {
@@ -158,6 +217,7 @@ describe("options for ./plot", () => {
         simplifyMm: 0,
         speed: 30,
         precut: false,
+        overcutMm: 1.5,
         frameMm: 5,
         frameLines: { mode: "custom", positions: [20, 75] },
         mergeShapes: true,
@@ -167,7 +227,7 @@ describe("options for ./plot", () => {
       }),
     ).toEqual([
       "-O", "-o", "job.hpgl", "-W", "297", "-r", "0", "-L", "210", "-R", "10", "-F", "20.5",
-      "-w", "600", "-s", "0", "-m", "-v", "30", "-P", "-u", "-f", "5", "-x", "20,75",
+      "-w", "600", "-s", "0", "-m", "-v", "30", "-P", "-c", "1.5", "-u", "-f", "5", "-x", "20,75",
     ]);
   });
 
@@ -179,6 +239,10 @@ describe("options for ./plot", () => {
     expect(build({ size: { mode: "source-dpi", dpi: 300 } })).toContain("-D");
   });
 
+  it("cuts no overcut when it is off", () => {
+    expect(build({ overcutMm: null })).not.toContain("-c");
+  });
+
   it("never builds options without an output file, which would send the job", () => {
     expect(() => buildOptions(base, "")).toThrow("output path");
   });
@@ -188,6 +252,8 @@ describe("options for ./plot", () => {
     ["DPI NaN", { size: { mode: "source-dpi", dpi: Number.NaN } }],
     ["negative speed", { speed: -1 }],
     ["frame 0", { frameMm: 0 }],
+    ["overcut 0", { overcutMm: 0 }],
+    ["empty overcut", { overcutMm: Number.NaN }],
     ["material width NaN", { material: { widthMm: Number.NaN, lengthMm: null } }],
     ["sheet length 0", { material: { widthMm: 210, lengthMm: 0 } }],
     ["negative distance", { fromRightMm: -1 }],
@@ -230,6 +296,11 @@ describe("summary before cutting", () => {
       "Blade not aligned first",
       "Speed 100 VS",
     ]);
+  });
+
+  it("names an overcut that differs from the default", () => {
+    expect(changes({ overcutMm: 2 })).toEqual(["Overcut of 2 mm"]);
+    expect(changes({ overcutMm: null })).toEqual(["No overcut"]);
   });
 
   it("tells sheets from rolls", () => {

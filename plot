@@ -19,6 +19,7 @@
 #   ./plot -R 10 -F 50 in.svg   start 10 mm from the right, 50 mm from the front
 #   ./plot -a design.svg        area test: trace the outline with the blade up
 #   ./plot -P design.svg        skip the blade-alignment cut at the origin
+#   ./plot -c 1 design.svg      cut 1 mm past the start of every closed shape
 #   ./plot -m design.svg        mirrored, e.g. for heat transfer vinyl
 #   ./plot -d vevor-sk720l …    pick a machine from devices/
 #   ./plot -O -o job.hpgl …     write the job even if it does not fit, then exit 3
@@ -45,6 +46,7 @@ SRCDPI=""
 PREVIEW=0
 VELOCITY=""
 NOPRECUT=""
+OVERCUT=""
 # Design tools often emit curves far finer than a blade can follow. Simplifying
 # below the machine's accuracy cuts the file size by an order of magnitude with
 # no visible difference -- and oversized jobs are what stalls the USB transfer
@@ -57,7 +59,7 @@ export PATH="$HOME/.local/bin:$PATH"
 
 usage() { sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
-while getopts ":nmpPOauo:x:f:W:L:R:F:r:w:D:s:v:d:q:h" opt; do
+while getopts ":nmpPOauo:c:x:f:W:L:R:F:r:w:D:s:v:d:q:h" opt; do
   case "$opt" in
     n) DRYRUN=1 ;;
     o) OUTFILE="$OPTARG"
@@ -74,6 +76,7 @@ while getopts ":nmpPOauo:x:f:W:L:R:F:r:w:D:s:v:d:q:h" opt; do
     a) AREA_TEST=1 ;;
     p) PREVIEW=1 ;;
     P) NOPRECUT="--no-precut" ;;
+    c) OVERCUT="--overcut $OPTARG" ;;
     v) VELOCITY="--velocity $OPTARG" ;;
     s) SIMPLIFY="$OPTARG" ;;
     m) MIRROR="--mirror" ;;
@@ -174,7 +177,7 @@ else
     exit 1; }
 
   # Rotate the axes, align to the origin, verify the cutting width.
-  "$ALIGN" "$RAW" -r "$ROTATE" $MIRROR $FITWIDTH $SRCDPI $VELOCITY $NOPRECUT \
+  "$ALIGN" "$RAW" -r "$ROTATE" $MIRROR $FITWIDTH $SRCDPI $VELOCITY $NOPRECUT $OVERCUT \
     $FRAME $FRAME_LINES $ALLOW_OVERSIZE $MATERIAL $LENGTH $OFFSETS \
     --units-per-mm "$UNITS_PER_MM" \
     --max-crossfeed "$MAX_CROSSFEED_UNITS" \

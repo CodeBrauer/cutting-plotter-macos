@@ -34,6 +34,7 @@ How to use `./plot`. For installation see the [README](../README.md#install).
 | `-F MM` | Start this far from the front, to skip vinyl that is already used. Counts towards the length |
 | `-a` | Area test: trace the outline of the job with the blade up, cut nothing |
 | `-P` | Skip the blade-alignment cut at the origin |
+| `-c MM` | Overcut: cut this far past the start of every closed shape, so no bridge remains there, [see below](#closed-shapes). Off by default |
 | `-r 0\|90\|180\|270` | Rotation, in the SVG sense. Defaults to the machine profile's `DEFAULT_ROTATE` |
 | `-w MM` | Scale proportionally to this width across the roll |
 | `-D DPI` | Read the SVG's units at this DPI instead of 96, [see below](#if-your-design-comes-out-far-too-large) |
@@ -58,6 +59,22 @@ design tool, or let `-u` do it:
   shape overlaps another one.
 
 Text still has to be converted to curves first.
+
+## Closed shapes
+
+The tip of a drag knife trails behind its axis, so a closed shape can keep a
+tiny bridge where its cut starts and ends. `-c 1` lets the blade go on along the
+same outline for 1 mm:
+
+```bash
+./plot -c 1 design.svg
+```
+
+This applies to every closed outline, the weeding frame included. A path whose
+ends are up to 0.2 mm apart counts as closed, and the gap is cut too. A shape
+with an outline shorter than the overcut is cut twice at most. Open lines stay
+as they are, and so does the size of the job. The distance is what the vinyl
+gets, whatever `-w` or `-D` scale the design by.
 
 ## Check the orientation before cutting
 
