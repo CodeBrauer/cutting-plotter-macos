@@ -18,6 +18,19 @@ command line. Verified on a **VEVOR SK-720L** (600 mm / 23.6" cutting width);
 You need macOS 14.5 or later on Apple Silicon for the app. The command line also
 runs on other Macs.
 
+### Homebrew
+
+```bash
+brew tap codebrauer/plotter https://github.com/CodeBrauer/cutting-plotter-macos
+brew install --cask codebrauer/plotter/cutting-plotter    # app
+brew install codebrauer/plotter/cutting-plotter-cli       # command line
+```
+
+- **App:** continue with step 2 [below](#app). macOS blocks it again after every
+  update
+- **Command line:** connect the plotter and run `plot-setup`. Use `plot` and
+  `plot-setup` wherever this documentation says `./plot` and `./setup.sh`
+
 ### App
 
 1. Download the `.dmg` from the
